@@ -1,0 +1,3 @@
+# Keep shell hooks usable on Windows checkouts as well.
+.githooks/* text eol=lf
+.gitallowed text eol=lf

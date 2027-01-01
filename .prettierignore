@@ -1,0 +1,11 @@
+# Generated, dependency, and build output.
+node_modules/
+dist/
+.astro/
+src/generated/
+pnpm-lock.yaml
+
+# Deliberately malformed fixtures and content that is excluded from builds.
+tests/fixtures/
+**/_drafts/**
+**/_archive/**

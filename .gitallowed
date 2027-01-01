@@ -1,0 +1,22 @@
+# 允许直接提交的媒体白名单，由 scripts/check-staged-media.ts 与
+# .githooks/pre-commit 使用。每行一条，空行与 # 开头的注释会被忽略。
+#
+# 1. 扩展名规则（含点，大小写不敏感）：高度压缩的 Web 媒体格式。
+.webp
+.webm
+.gif
+.avif
+.svg
+#
+# 2. 精确路径规则（大小写敏感）：仓库里已经存在、受结构契约或示例夹具
+#    约束而不能转码的文件。新增 PNG/JPEG/MP4 等请先转码；不要为了绕过
+#    检查把新文件加到这里，确需保留时请同时更新 docs/ASSET_GUIDE.md。
+src/site/content/assets/brand/og.png
+src/site/content/assets/shared/site-cover.png
+src/clubs/robotics/content/assets/shared/default-cover.png
+src/clubs/robotics/content/assets/entries/open-day/cover.png
+src/clubs/robotics/content/assets/entries/firmware-lab/cover.png
+src/clubs/robotics/content/assets/entries/robot-gallery/gallery/local.png
+src/clubs/photography/content/assets/shared/default-cover.png
+src/clubs/photography/content/assets/entries/photo-walk/cover.png
+src/clubs/photography/content/assets/entries/photo-gallery/gallery/local.png

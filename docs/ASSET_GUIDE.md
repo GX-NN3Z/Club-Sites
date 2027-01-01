@@ -2,11 +2,11 @@
 
 ## 归属层级
 
-| 层级 | 位置 | 引用写法 | 作用范围 |
-|---|---|---|---|
-| 条目私有 | `clubs/{club}/content/assets/entries/{id}/` | 裸名，如 `cover.png`、`gallery/a.png` | 仅该条目 |
-| 社团共享 | `clubs/{club}/content/assets/shared/` | `club:logo.svg` | 该社团全部页面 |
-| 全站共享 | `site/content/assets/` | `site:brand/icon.svg` | 全站 |
+| 层级     | 位置                                        | 引用写法                              | 作用范围       |
+| -------- | ------------------------------------------- | ------------------------------------- | -------------- |
+| 条目私有 | `clubs/{club}/content/assets/entries/{id}/` | 裸名，如 `cover.png`、`gallery/a.png` | 仅该条目       |
+| 社团共享 | `clubs/{club}/content/assets/shared/`       | `club:logo.svg`                       | 该社团全部页面 |
+| 全站共享 | `site/content/assets/`                      | `site:brand/icon.svg`                 | 全站           |
 
 - **没有跨层回退**。裸名只查条目私有；共享必须写前缀。
 - 图库图片也在条目私有层：`assets/entries/{gallery-id}/`。
@@ -74,3 +74,22 @@
 - `assets/entries/{id}` 没有对应的已校验条目（含 `_examples`）会警告（可能是删除/归档残留）。
 - 资源逻辑名中的 `.` 按字面处理：`photo..png` 是合法文件名，不再误判为路径穿越；`../x` 因找不到资源报 `ASSET_NOT_FOUND`。反斜杠、绝对路径、`data:`/`file:` 等仍是非法的资源逻辑名。
 - 格式、大小上限、结构资源命名在 `src/schemas/assets.ts` 与 `src/lib/asset-resolver.ts` 中维护。
+
+## 提交前媒体检查
+
+`.githooks/pre-commit` 会拒绝直接提交未经高度压缩的图片和视频，避免仓库与静态产物膨胀：
+
+- 允许的媒体扩展名由 `.gitallowed` 声明，当前为 `.webp`、`.webm`、`.gif`、`.avif`、`.svg`（大小写不敏感）。
+- 仓库中已经存在、且受结构契约或夹具约束的 PNG 在 `.gitallowed` 中按**精确路径**逐条列出；它们仍然可以提交该路径的修改，但不能据此新增其它 PNG。
+- `.png`、`.jpg`/`.jpeg`、`.bmp`、`.tiff`、`.heic`、`.ico`、`.psd`，以及 `.mp4`、`.mov`、`.avi`、`.mkv` 等会被拒绝；钩子会打印对应文件的转码命令后退出，提交不会产生。
+
+图片和视频的常用转码方式：
+
+```bash
+magick cover.png -quality 82 cover.webp
+ffmpeg -i clip.mp4 -c:v libvpx-vp9 -b:v 0 -crf 32 -c:a libopus -b:a 96k clip.webm
+```
+
+转码后替换内容中的引用、删除原文件并重新 `git add`，然后重新提交。确需保留原文件时（例如 `brand/og.png` 这类结构契约要求），把精确路径加入 `.gitallowed`，与媒体文件一起暂存，并在提交说明中解释原因；新增例外还需同步更新本指南。
+
+`pnpm install` 会通过 `prepare` 启用 `.githooks`；已有克隆可运行 `pnpm run hooks:install`。该 Git 策略独立于内容契约：内容图片仍必须落在 `src/schemas/assets.ts` 的 `IMAGE_EXTENSIONS` 内，`webm`/`gif` 等被 Git 策略允许不代表页面渲染器自动支持该格式。
