@@ -1,5 +1,6 @@
 # 允许直接提交的媒体白名单，由 scripts/check-staged-media.ts 与
 # .githooks/pre-commit 使用。每行一条，空行与 # 开头的注释会被忽略。
+# 本文件不豁免 scripts/check-staged-size.ts 的 25 MiB 单文件上限。
 #
 # 1. 扩展名规则（含点，大小写不敏感）：高度压缩的 Web 媒体格式。
 .webp

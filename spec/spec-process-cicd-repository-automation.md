@@ -1,6 +1,6 @@
 ---
 title: CI/CD Workflow Specification - Repository Automation
-version: 1.0
+version: 1.1
 date_created: 2027-01-01
 last_updated: 2027-01-01
 owner: DevOps Team
@@ -9,7 +9,7 @@ tags: [process, cicd, github-actions, automation, security, dependencies]
 
 ## Workflow Overview
 
-**Purpose**: Keep the static-site repository continuously validated, security-scanned, and current with weekly dependency checks while blocking unverified changes.
+**Purpose**: Keep the static-site repository continuously validated, security-scanned, within its single-file deployment budget, and current with weekly dependency checks while blocking unverified changes.
 **Trigger Events**: Pushes to `main`; pull requests targeting `main`; weekly schedules; manual dispatch for on-demand verification.
 **Target Environments**: GitHub-hosted Ubuntu runners, GitHub code scanning, and GitHub dependency management; no deployment target.
 
@@ -36,26 +36,27 @@ graph TD
 
 ## Jobs & Dependencies
 
-| Unit               | Purpose                                                                                                       | Dependencies                                           | Execution Context                                      |
-| ------------------ | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------ |
-| CI verification    | Install the locked dependency graph, validate content and types, run unit tests, and produce the static build | Repository checkout and frozen dependency installation | GitHub-hosted Ubuntu runner; one sequential job        |
-| CodeQL analysis    | Analyze the JavaScript/TypeScript sources and publish code-scanning results                                   | Repository checkout; no application build required     | GitHub-hosted Ubuntu runner; least-privilege job token |
-| Dependency updates | Open weekly version-update pull requests for Node packages and GitHub Actions                                 | Package manifests, lockfile, and workflow definitions  | Dependabot service                                     |
+| Unit               | Purpose                                                                                                                                     | Dependencies                                           | Execution Context                                      |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------ |
+| CI verification    | Install the locked dependency graph, validate content and types, enforce the file-size budget, run unit tests, and produce the static build | Repository checkout and frozen dependency installation | GitHub-hosted Ubuntu runner; one sequential job        |
+| CodeQL analysis    | Analyze the JavaScript/TypeScript sources and publish code-scanning results                                                                 | Repository checkout; no application build required     | GitHub-hosted Ubuntu runner; least-privilege job token |
+| Dependency updates | Open weekly version-update pull requests for Node packages and GitHub Actions                                                               | Package manifests, lockfile, and workflow definitions  | Dependabot service                                     |
 
 ## Requirements Matrix
 
 ### Functional Requirements
 
-| ID      | Requirement                                             | Priority | Acceptance Criteria                                                                                                                                                                                  |
-| ------- | ------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| REQ-001 | Verify every change targeting `main`                    | High     | CI runs on each push and pull request; a failing validation, test, or build fails the job                                                                                                            |
-| REQ-002 | Verify the repository on a weekly cadence               | High     | CI and CodeQL each run on a weekly schedule without a repository change                                                                                                                              |
-| REQ-003 | Install the exact locked dependency graph               | High     | CI rejects a lockfile mismatch and never resolves a different dependency set silently                                                                                                                |
-| REQ-004 | Publish code-scanning results for JavaScript/TypeScript | High     | CodeQL analysis runs on pushes, pull requests, and the weekly schedule and uploads findings to code scanning                                                                                         |
-| REQ-005 | Keep Node packages and GitHub Actions current           | High     | Dependabot checks both ecosystems weekly for version updates; minor and patch updates are grouped; at most five open version-update pull requests per ecosystem; security updates remain independent |
-| REQ-006 | Reuse the same gates for update pull requests           | High     | Dependabot pull requests trigger CI and CodeQL like any other change                                                                                                                                 |
-| REQ-007 | Keep deployment out of scope                            | High     | No job publishes artifacts, creates releases, or deploys the site                                                                                                                                    |
-| REQ-008 | Allow on-demand re-verification                         | Medium   | CI and CodeQL can be started manually without creating a commit                                                                                                                                      |
+| ID      | Requirement                                                 | Priority | Acceptance Criteria                                                                                                                                                                                  |
+| ------- | ----------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| REQ-001 | Verify every change targeting `main`                        | High     | CI runs on each push and pull request; a failing validation, test, or build fails the job                                                                                                            |
+| REQ-002 | Verify the repository on a weekly cadence                   | High     | CI and CodeQL each run on a weekly schedule without a repository change                                                                                                                              |
+| REQ-003 | Install the exact locked dependency graph                   | High     | CI rejects a lockfile mismatch and never resolves a different dependency set silently                                                                                                                |
+| REQ-004 | Publish code-scanning results for JavaScript/TypeScript     | High     | CodeQL analysis runs on pushes, pull requests, and the weekly schedule and uploads findings to code scanning                                                                                         |
+| REQ-005 | Keep Node packages and GitHub Actions current               | High     | Dependabot checks both ecosystems weekly for version updates; minor and patch updates are grouped; at most five open version-update pull requests per ecosystem; security updates remain independent |
+| REQ-006 | Reuse the same gates for update pull requests               | High     | Dependabot pull requests trigger CI and CodeQL like any other change                                                                                                                                 |
+| REQ-007 | Keep deployment out of scope                                | High     | No job publishes artifacts, creates releases, or deploys the site                                                                                                                                    |
+| REQ-008 | Allow on-demand re-verification                             | Medium   | CI and CodeQL can be started manually without creating a commit                                                                                                                                      |
+| REQ-009 | Keep every committed file within the deployment size budget | High     | Any staged or tracked file at or above 25 MiB is rejected; `.gitallowed` does not exempt the size limit                                                                                              |
 
 ### Security Requirements
 
@@ -140,11 +141,11 @@ deployment_artifact: none
 
 ### Gate Definitions
 
-| Gate                    | Criteria                                                                   | Bypass Conditions                                                                                       |
-| ----------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Repository verification | Content/type validation, unit tests, and static build all succeed          | A repository administrator may override branch rules; the workflow itself does not bypass failures      |
-| Code scanning           | JavaScript/TypeScript analysis completes and publishes alerts              | Merging with alerts depends on repository rulesets; the workflow does not auto-fix or suppress findings |
-| Dependency update       | Updated pull request passes the same verification and code-scanning checks | Maintainers may close or defer an update pull request; no auto-merge is configured                      |
+| Gate                    | Criteria                                                                                   | Bypass Conditions                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| Repository verification | Content/type validation, single-file size budget, unit tests, and static build all succeed | A repository administrator may override branch rules; the workflow itself does not bypass failures      |
+| Code scanning           | JavaScript/TypeScript analysis completes and publishes alerts                              | Merging with alerts depends on repository rulesets; the workflow does not auto-fix or suppress findings |
+| Dependency update       | Updated pull request passes the same verification and code-scanning checks                 | Maintainers may close or defer an update pull request; no auto-merge is configured                      |
 
 ## Monitoring & Observability
 
@@ -201,17 +202,18 @@ deployment_artifact: none
 
 ### Scenario Matrix
 
-| Scenario                                          | Expected Behavior                                                                                  | Validation Method                                                        |
-| ------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| A push and its pull request update occur together | Separate workflow runs may occur; concurrency cancels stale runs on the same ref                   | Trigger a push and pull request and inspect run history                  |
-| Weekly schedule fires during a manual run         | The newer run supersedes the older in-progress run for the same ref                                | Start a manual run near the schedule and inspect concurrency             |
-| A lockfile is inconsistent with the manifest      | CI fails during installation before validation begins                                              | Change a manifest without updating the lockfile and confirm failure      |
-| A Dependabot update breaks tests                  | The update pull request fails CI and is not merged                                                 | Simulate a failing dependency update in a pull request                   |
-| A pull request changes only documentation         | CI and CodeQL still run because no path filter excludes documentation                              | Open a documentation-only pull request and inspect checks                |
-| A major dependency update arrives                 | Dependabot opens it separately from grouped minor/patch updates                                    | Inspect Dependabot pull requests after a major release                   |
-| A security advisory is published                  | Dependabot may open a security-update pull request outside the weekly version-update schedule      | Enable security updates in repository settings and inspect pull requests |
-| Code scanning is unavailable to the repository    | CodeQL may fail to upload results; the repository must enable code scanning or adjust the workflow | Check repository security settings and workflow logs                     |
-| A scheduled workflow is paused after inactivity   | No weekly run occurs until the workflow is reactivated                                             | Inspect the Actions schedule and run history                             |
+| Scenario                                          | Expected Behavior                                                                                                        | Validation Method                                                                                                          |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| A push and its pull request update occur together | Separate workflow runs may occur; concurrency cancels stale runs on the same ref                                         | Trigger a push and pull request and inspect run history                                                                    |
+| Weekly schedule fires during a manual run         | The newer run supersedes the older in-progress run for the same ref                                                      | Start a manual run near the schedule and inspect concurrency                                                               |
+| A lockfile is inconsistent with the manifest      | CI fails during installation before validation begins                                                                    | Change a manifest without updating the lockfile and confirm failure                                                        |
+| A Dependabot update breaks tests                  | The update pull request fails CI and is not merged                                                                       | Simulate a failing dependency update in a pull request                                                                     |
+| A pull request changes only documentation         | CI and CodeQL still run because no path filter excludes documentation                                                    | Open a documentation-only pull request and inspect checks                                                                  |
+| A major dependency update arrives                 | Dependabot opens it separately from grouped minor/patch updates                                                          | Inspect Dependabot pull requests after a major release                                                                     |
+| A security advisory is published                  | Dependabot may open a security-update pull request outside the weekly version-update schedule                            | Enable security updates in repository settings and inspect pull requests                                                   |
+| A file at or above 25 MiB is staged               | The local pre-commit gate rejects the commit before it is created; CI also rejects a tracked file that bypasses the gate | Stage a sparse file at or above the limit and confirm rejection, then confirm the repository test fails for a tracked file |
+| Code scanning is unavailable to the repository    | CodeQL may fail to upload results; the repository must enable code scanning or adjust the workflow                       | Check repository security settings and workflow logs                                                                       |
+| A scheduled workflow is paused after inactivity   | No weekly run occurs until the workflow is reactivated                                                                   | Inspect the Actions schedule and run history                                                                               |
 
 ## Validation Criteria
 
@@ -223,6 +225,7 @@ deployment_artifact: none
 - **VLD-004**: Workflow default permissions are read-only, with code-scanning write permission confined to the CodeQL job.
 - **VLD-005**: A clean dependency installation followed by repository validation, tests, and static build succeeds locally.
 - **VLD-006**: No workflow job deploys, publishes, or creates a release.
+- **VLD-007**: No tracked or staged file reaches 25 MiB; `.gitallowed` entries cannot exempt the size limit.
 
 ### Performance Benchmarks
 
@@ -245,6 +248,7 @@ deployment_artifact: none
 | Version | Date       | Changes                                                         | Author      |
 | ------- | ---------- | --------------------------------------------------------------- | ----------- |
 | 1.0     | 2027-01-01 | Initial specification for CI, CodeQL, and Dependabot automation | DevOps Team |
+| 1.1     | 2027-01-01 | Add the 25 MiB single-file constraint to verification gates     | DevOps Team |
 
 ## Related Specifications
 

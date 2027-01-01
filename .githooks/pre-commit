@@ -7,6 +7,9 @@ cd "$root"
 # Fail before touching the staging area when raw media is about to be committed.
 pnpm exec tsx scripts/check-staged-media.ts
 
+# Enforce the per-file deployment budget against the staged blob, not the worktree.
+pnpm exec tsx scripts/check-staged-size.ts
+
 # Format staged text files and re-stage the result. lint-staged keeps
 # unstaged edits out of the commit while Prettier writes to the worktree.
 exec pnpm exec lint-staged
