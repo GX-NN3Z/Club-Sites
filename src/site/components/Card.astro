@@ -1,0 +1,15 @@
+---
+import Image from './Image.astro';
+import type { ResolvedCardProps } from '../../schemas/component-props';
+
+type Props = ResolvedCardProps;
+const { title, summary, cover, to, meta } = Astro.props;
+---
+<article class="card">
+  {cover && <Image image={cover} />}
+  <div class="card-body">
+    {meta && <p class="card-meta">{meta}</p>}
+    <h3><a href={to}>{title}</a></h3>
+    {summary && <p>{summary}</p>}
+  </div>
+</article>

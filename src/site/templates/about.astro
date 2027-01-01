@@ -1,0 +1,13 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import type { SiteAboutProps } from '../../schemas/template-props';
+
+type Props = SiteAboutProps;
+const { site, seo, theme, content: Content, components } = Astro.props;
+---
+<BaseLayout site={site} seo={seo} theme={theme}>
+  <article class="prose">
+    <h1>{site.name}</h1>
+    <Content components={components} />
+  </article>
+</BaseLayout>

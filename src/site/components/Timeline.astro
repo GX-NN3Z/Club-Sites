@@ -1,0 +1,15 @@
+---
+import type { ResolvedTimelineProps } from '../../schemas/component-props';
+
+type Props = ResolvedTimelineProps;
+const { items } = Astro.props;
+---
+<ol class="timeline" data-timeline="site">
+  {items.map((item) => (
+    <li>
+      <time>{item.time}</time>
+      <strong>{item.label}</strong>
+      {item.desc && <p>{item.desc}</p>}
+    </li>
+  ))}
+</ol>

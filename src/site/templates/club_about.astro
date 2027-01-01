@@ -1,0 +1,33 @@
+---
+import ClubLayout from '../layouts/ClubLayout.astro';
+import type { ClubAboutProps } from '../../schemas/template-props';
+
+type Props = ClubAboutProps;
+const { site, seo, theme, club, data, components } = Astro.props;
+const { MemberList } = components;
+const members = data.members.map((member) => ({
+  name: member.name,
+  role: member.role,
+  avatar: member.avatar,
+}));
+---
+<ClubLayout site={site} club={club} seo={seo} theme={theme} components={components}>
+  <section>
+    <h2>关于 {club.name}</h2>
+    <p>{club.intro}</p>
+  </section>
+  {members.length > 0 && (
+    <section>
+      <h2>成员</h2>
+      <MemberList members={members} />
+    </section>
+  )}
+  {club.links.length > 0 && (
+    <section>
+      <h2>关联链接</h2>
+      <ul>
+        {club.links.map((link) => <li><a href={link.href}>{link.label}</a></li>)}
+      </ul>
+    </section>
+  )}
+</ClubLayout>

@@ -1,0 +1,37 @@
+{
+  "name": "club-site",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "pnpm run check && astro build",
+    "preview": "astro preview",
+    "generate:registry": "tsx scripts/generate-registry.ts",
+    "sync": "astro sync",
+    "validate": "tsx scripts/validate.ts",
+    "check": "pnpm run generate:registry && pnpm run validate && astro check",
+    "test": "vitest run",
+    "check:examples": "tsx scripts/validate.ts"
+  },
+  "dependencies": {
+    "@astrojs/markdown-remark": "7.4.0",
+    "@astrojs/markdown-satteri": "0.5.1",
+    "@astrojs/mdx": "8.2.1",
+    "astro": "7.5.8",
+    "sharp": "0.35.6",
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@types/node": "^24.0.0",
+    "remark-mdx": "3.2.0",
+    "remark-parse": "11.0.0",
+    "tsx": "4.23.18",
+    "typescript": "5.9.3",
+    "unified": "11.0.6",
+    "unist-util-visit": "5.2.0",
+    "vitest": "5.1.2"
+  }
+}

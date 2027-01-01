@@ -1,0 +1,16 @@
+---
+import Image from './Image.astro';
+import type { ResolvedMemberListProps } from '../../schemas/component-props';
+
+type Props = ResolvedMemberListProps;
+const { members } = Astro.props;
+---
+<ul class="member-list">
+  {members.map((member) => (
+    <li>
+      {member.avatar && <Image image={member.avatar} />}
+      <strong>{member.name}</strong>
+      {member.role && <span>{member.role}</span>}
+    </li>
+  ))}
+</ul>

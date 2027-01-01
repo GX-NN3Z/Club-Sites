@@ -1,0 +1,103 @@
+---
+import type { ResolvedNav, SiteView } from '../../schemas/template-props';
+import type { ResolvedSeo, ResolvedTheme } from '../../schemas/page-meta';
+
+interface Props {
+  site: SiteView;
+  seo: ResolvedSeo;
+  theme: ResolvedTheme;
+  nav?: ResolvedNav[];
+}
+
+const { site, seo, theme, nav = site.nav } = Astro.props;
+const basePath = import.meta.env.BASE_URL;
+const pagePath =
+  Astro.url.pathname === basePath
+    ? Astro.url.pathname
+    : Astro.url.pathname.replace(/\/+$/, '');
+const canonical = new URL(pagePath, Astro.site ?? Astro.url).href;
+const ogImage = seo.ogImageUrl
+  ? new URL(seo.ogImageUrl, Astro.site ?? Astro.url).href
+  : undefined;
+const cssVars = [
+  `--color-primary:${theme.primary}`,
+  `--color-accent:${theme.accent}`,
+  `--color-background:${theme.background}`,
+  `--color-surface:${theme.surface}`,
+  `--color-text:${theme.text}`,
+  `--color-muted:${theme.muted}`,
+].join(';');
+---
+<!doctype html>
+<html lang="zh-CN" style={cssVars}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{seo.title}</title>
+    <meta name="description" content={seo.description} />
+    {seo.noindex && <meta name="robots" content="noindex" />}
+    <link rel="canonical" href={canonical} />
+    {site.icon && <link rel="icon" href={site.icon} />}
+    <meta property="og:title" content={seo.title} />
+    <meta property="og:description" content={seo.description} />
+    <meta property="og:site_name" content={site.name} />
+    <meta property="og:type" content="website" />
+    {ogImage && <meta property="og:image" content={ogImage} />}
+    <meta name="twitter:card" content={ogImage ? 'summary_large_image' : 'summary'} />
+  </head>
+  <body>
+    <header class="site-header" data-layout="base">
+      <a class="site-brand" href={site.homeHref}>{site.name}</a>
+      <nav aria-label="站点导航">
+        {nav.map((item) => <a href={item.href}>{item.label}</a>)}
+      </nav>
+    </header>
+    <main class="site-main">
+      <slot />
+    </main>
+    {site.footer && <footer class="site-footer">{site.footer}</footer>}
+  </body>
+</html>
+
+<style is:global>
+  :root { color-scheme: light; }
+  body {
+    margin: 0;
+    background: var(--color-background);
+    color: var(--color-text);
+    font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans SC", sans-serif;
+    line-height: 1.65;
+  }
+  a { color: var(--color-primary); }
+  .site-header, .site-main, .site-footer { max-width: 960px; margin: 0 auto; padding: 1rem 1.25rem; }
+  .site-header { display: flex; justify-content: space-between; gap: 1rem; align-items: center; border-bottom: 1px solid color-mix(in srgb, var(--color-muted) 30%, transparent); }
+  .site-header nav { display: flex; gap: 1rem; flex-wrap: wrap; }
+  .site-brand { font-weight: 700; text-decoration: none; }
+  .site-footer { color: var(--color-muted); font-size: 0.875rem; border-top: 1px solid color-mix(in srgb, var(--color-muted) 30%, transparent); }
+  .hero { display: grid; gap: 1rem; padding: 1rem 0 2rem; }
+  .hero-copy h1 { margin: 0 0 0.5rem; }
+  .hero-actions { display: flex; gap: 1rem; }
+  .card { border: 1px solid color-mix(in srgb, var(--color-muted) 30%, transparent); border-radius: 0.75rem; background: var(--color-surface); overflow: hidden; }
+  .card-body { padding: 0.75rem 1rem; }
+  .card-meta { color: var(--color-muted); font-size: 0.75rem; margin: 0; }
+  .badge { display: inline-block; padding: 0.15rem 0.55rem; border-radius: 999px; background: color-mix(in srgb, var(--color-primary) 15%, transparent); font-size: 0.8rem; }
+  .badge-accent { background: color-mix(in srgb, var(--color-accent) 25%, transparent); }
+  .badge-success { background: #dcfce7; color: #166534; }
+  .gallery { display: grid; grid-template-columns: repeat(var(--gallery-columns, 3), minmax(0, 1fr)); gap: 0.75rem; }
+  .image-figure { margin: 0; }
+  .image-figure img { width: 100%; height: auto; border-radius: 0.5rem; display: block; }
+  .image-figure figcaption { color: var(--color-muted); font-size: 0.8rem; }
+  .timeline { padding-left: 1.25rem; }
+  .member-list { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 1rem; }
+  .club-hero { display: flex; gap: 1rem; align-items: center; padding: 1rem 0; }
+  .club-hero img { width: 64px; height: 64px; object-fit: contain; }
+  .club-layout main { padding-top: 0; }
+  .cta { border: 1px solid color-mix(in srgb, var(--color-primary) 35%, transparent); border-radius: 0.75rem; padding: 1rem 1.25rem; margin: 1rem 0; background: var(--color-surface); }
+  .code-block { margin: 1rem 0; }
+  .code-block figcaption { color: var(--color-muted); font-size: 0.8rem; margin-bottom: 0.35rem; }
+  .code-block pre { background: var(--color-surface); border: 1px solid color-mix(in srgb, var(--color-muted) 30%, transparent); border-radius: 0.5rem; padding: 0.85rem; overflow-x: auto; }
+  .data-table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+  .data-table th, .data-table td { border: 1px solid color-mix(in srgb, var(--color-muted) 30%, transparent); padding: 0.4rem 0.6rem; text-align: left; }
+  .tabs { margin: 1rem 0; }
+  .tabs details { border: 1px solid color-mix(in srgb, var(--color-muted) 30%, transparent); border-radius: 0.5rem; padding: 0.6rem 0.85rem; margin-bottom: 0.5rem; }
+</style>

@@ -1,0 +1,45 @@
+---
+import ClubLayout from '../layouts/ClubLayout.astro';
+import type { ClubIndexProps } from '../../schemas/template-props';
+
+type Props = ClubIndexProps;
+const { site, seo, theme, club, data, components } = Astro.props;
+const { Hero, Card, Link } = components;
+---
+<ClubLayout site={site} club={club} seo={seo} theme={theme} components={components}>
+  <Hero title={club.name} subtitle={club.intro} cover={club.banner ?? club.defaultCover} />
+
+  {data.featured.length > 0 && (
+    <section>
+      <h2>精选</h2>
+      <div class="card-grid">
+        {data.featured.slice(0, 3).map((entry) => (
+          <Card title={entry.title} summary={entry.summary} cover={entry.cover} to={entry.to} meta={entry.startAtLabel} />
+        ))}
+      </div>
+    </section>
+  )}
+
+  {data.latest.length > 0 && (
+    <section>
+      <h2>最新活动</h2>
+      <div class="card-grid">
+        {data.latest.slice(0, 3).map((entry) => (
+          <Card title={entry.title} summary={entry.summary} cover={entry.cover} to={entry.to} meta={entry.startAtLabel} />
+        ))}
+      </div>
+    </section>
+  )}
+
+  <section>
+    <h2>内容分类</h2>
+    <ul>
+      {data.byType.map((group) => (
+        <li>
+          <Link to={group.to}>{group.meta.pluralLabel}</Link>
+          <span>（{group.entries.length}）</span>
+        </li>
+      ))}
+    </ul>
+  </section>
+</ClubLayout>

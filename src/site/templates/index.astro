@@ -1,0 +1,54 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import type { SiteIndexProps } from '../../schemas/template-props';
+
+type Props = SiteIndexProps;
+const { site, seo, theme, data, content: Content, components } = Astro.props;
+const { Hero, Card } = components;
+const upcoming = data.upcoming.slice(0, 3);
+const recentPast = data.recentPast.slice(0, 3);
+---
+<BaseLayout site={site} seo={seo} theme={theme}>
+  <Hero title={site.name} subtitle={site.description} />
+  {Content && <Content components={components} />}
+
+  <section>
+    <h2>近期活动</h2>
+    {upcoming.length === 0 && <p>暂无即将举行的活动。</p>}
+    <div class="card-grid">
+      {upcoming.map((entry) => (
+        <Card
+          title={entry.title}
+          summary={entry.summary}
+          cover={entry.cover}
+          to={entry.to}
+          meta={entry.startAtLabel}
+        />
+      ))}
+    </div>
+    {recentPast.length > 0 && (
+      <>
+        <h3>最近结束</h3>
+        <div class="card-grid">
+          {recentPast.map((entry) => (
+            <Card title={entry.title} summary={entry.summary} cover={entry.cover} to={entry.to} />
+          ))}
+        </div>
+      </>
+    )}
+  </section>
+
+  <section>
+    <h2>社团</h2>
+    <div class="card-grid">
+      {data.clubs.map((club) => (
+        <Card
+          title={club.name}
+          summary={club.intro}
+          cover={club.logo ?? club.defaultCover}
+          to={club.to}
+        />
+      ))}
+    </div>
+  </section>
+</BaseLayout>

@@ -1,0 +1,104 @@
+---
+import ImageView from '../components/Image.astro';
+import type { Activity, Workshop } from '../../schemas/entries';
+import type { BoundComponents, ComponentContentContracts } from '../../schemas/component-props';
+import type {
+  ClubView,
+  EntryMedia,
+  MdxContent,
+  SiteView,
+} from '../../schemas/template-props';
+import { formatSiteDateTime } from '../../lib/time';
+
+interface Props {
+  entry: Activity | Workshop;
+  media: EntryMedia;
+  site: SiteView;
+  club: ClubView;
+  components: BoundComponents;
+  content?: MdxContent;
+  actions?: ComponentContentContracts['Hero']['actions'];
+  marker: 'site' | 'robotics';
+  overrideText?: string;
+}
+
+const {
+  entry,
+  media,
+  site,
+  club,
+  components,
+  content: Content,
+  actions = [],
+  marker,
+  overrideText,
+} = Astro.props;
+const { Hero, Timeline, Gallery, Badge } = components;
+const cover = entry.cover ?? club.defaultCover;
+const milestones = 'milestones' in entry ? entry.milestones : undefined;
+---
+<article data-template={marker}>
+  <Hero title={entry.title} subtitle={entry.summary} cover={cover} actions={actions} />
+  {overrideText && <p data-template-override={marker}>{overrideText}</p>}
+  {entry.tags && entry.tags.length > 0 && (
+    <p class="tags" data-field="tags">
+      {entry.tags.map((tag) => <Badge text={tag} />)}
+    </p>
+  )}
+  <p data-field="time">{formatSiteDateTime(entry.startAt, site.timezone)}</p>
+  {entry.duration && <p data-field="duration">时长：{entry.duration}</p>}
+  {entry.location && <p data-field="location">{entry.location}</p>}
+  {entry.online !== undefined && (
+    <p data-field="online">{entry.online ? '线上活动' : '线下活动'}</p>
+  )}
+  {entry.mapLink && (
+    <p data-field="map-link">
+      <a href={entry.mapLink} rel="noreferrer">查看地图</a>
+    </p>
+  )}
+  {entry.hosts && entry.hosts.length > 0 && <p>主办：{entry.hosts.join('、')}</p>}
+  {entry.mentors && entry.mentors.length > 0 && <p>导师：{entry.mentors.join('、')}</p>}
+  {entry.participants && entry.participants.length > 0 && (
+    <p data-field="participants">参与：{entry.participants.join('、')}</p>
+  )}
+  {milestones && milestones.length > 0 && (
+    <section>
+      <h2>活动流程</h2>
+      <Timeline items={milestones.map((item) => ({ time: item.time, label: item.label, desc: item.desc }))} />
+    </section>
+  )}
+  {entry.images && entry.images.length > 0 && (
+    <section>
+      <h2>活动图片</h2>
+      <Gallery images={entry.images} />
+    </section>
+  )}
+  {media.videos.length > 0 && (
+    <section data-field="videos">
+      <h2>视频</h2>
+      <ul>
+        {media.videos.map((video) => (
+          <li>
+            {video.poster && <ImageView image={video.poster} />}
+            <a href={video.src} rel="noreferrer">{video.title ?? '观看视频'}</a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+  {media.attachments.length > 0 && (
+    <section data-field="attachments">
+      <h2>附件</h2>
+      <ul>
+        {media.attachments.map((file) => (
+          <li><a href={file.src} download>{file.label ?? '下载附件'}</a></li>
+        ))}
+      </ul>
+    </section>
+  )}
+  {Content && (
+    <section class="prose">
+      <Content components={components} />
+    </section>
+  )}
+</article>

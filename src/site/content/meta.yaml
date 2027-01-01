@@ -1,0 +1,24 @@
+name: 社团展示站
+description: 用内容驱动的社团活动、工作坊与作品展示。
+timezone: Asia/Shanghai
+theme:
+  primary: '#1f6feb'
+  accent: '#f59e0b'
+  background: '#f8fafc'
+  surface: '#ffffff'
+  text: '#0f172a'
+  muted: '#64748b'
+nav:
+  - label: 首页
+    to:
+      to: site-index
+  - label: 关于
+    to:
+      to: site-about
+footer: © 2027 社团展示站
+seo:
+  description: 社团活动、工作坊与作品展示。
+  ogImage:
+    src: site:brand/icon.svg
+    alt: 社团展示站图标
+externalImageHosts: []

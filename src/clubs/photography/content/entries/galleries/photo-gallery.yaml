@@ -1,0 +1,9 @@
+title: 城市摄影图集
+summary: 摄影漫步与日常练习的选片。
+order: 2
+images:
+  - src: gallery/local.png
+    alt: 城市摄影作品
+    caption: 河岸
+  - src: https://picsum.photos/seed/photo-gallery/640/360
+    alt: 街头光影

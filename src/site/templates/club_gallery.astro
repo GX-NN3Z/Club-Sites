@@ -1,0 +1,43 @@
+---
+import ClubLayout from '../layouts/ClubLayout.astro';
+import type { EntryProps } from '../../schemas/template-props';
+import ImageView from '../components/Image.astro';
+
+type Props = EntryProps<'gallery'>;
+const { site, seo, theme, club, entry, media, components } = Astro.props;
+const { Hero, Gallery, Badge } = components;
+---
+<ClubLayout site={site} club={club} seo={seo} theme={theme} components={components}>
+  <article data-template="site">
+    <Hero title={entry.title} subtitle={entry.summary} cover={entry.cover ?? club.defaultCover} />
+    {entry.tags && entry.tags.length > 0 && (
+      <p class="tags" data-field="tags">
+        {entry.tags.map((tag) => <Badge text={tag} />)}
+      </p>
+    )}
+    <Gallery images={entry.images} />
+    {media.videos.length > 0 && (
+      <section data-field="videos">
+        <h2>视频</h2>
+        <ul>
+          {media.videos.map((video) => (
+            <li>
+              {video.poster && <ImageView image={video.poster} />}
+              <a href={video.src} rel="noreferrer">{video.title ?? '观看视频'}</a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+    {media.attachments.length > 0 && (
+      <section data-field="attachments">
+        <h2>附件</h2>
+        <ul>
+          {media.attachments.map((file) => (
+            <li><a href={file.src} download>{file.label ?? '下载附件'}</a></li>
+          ))}
+        </ul>
+      </section>
+    )}
+  </article>
+</ClubLayout>

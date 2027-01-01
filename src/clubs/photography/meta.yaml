@@ -1,0 +1,34 @@
+name: 摄影社
+intro: 用镜头记录校园与城市，也分享每一次按下快门的原因。
+theme:
+  primary: '#7c3aed'
+  accent: '#ec4899'
+nav:
+  - label: 首页
+    to:
+      to: club-index
+  - label: 活动
+    to:
+      to: type-list
+      type: activity
+  - label: 图库
+    to:
+      to: type-list
+      type: gallery
+  - label: 关于
+    to:
+      to: club-about
+members:
+  - id: carol
+    name: 卡罗尔
+    role: 社长
+  - id: dave
+    name: 戴夫
+    role: 摄影指导
+links:
+  - label: 作品集
+    href: https://example.com/photography
+order: 2
+defaultCoverAlt: 摄影社默认封面
+seo:
+  description: 摄影社的活动与作品。

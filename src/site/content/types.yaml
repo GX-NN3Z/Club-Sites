@@ -1,0 +1,15 @@
+activity:
+  label: 活动
+  pluralLabel: 活动
+  intro: 社团举办的公开活动与分享。
+  listIntro: 按人工精选顺序与时间排列。
+workshop:
+  label: 工作坊
+  pluralLabel: 工作坊
+  intro: 面向动手实践的短期课程与训练。
+  listIntro: 按人工精选顺序与开始时间排列。
+gallery:
+  label: 图库
+  pluralLabel: 图库
+  intro: 社团作品与活动现场的记录。
+  listIntro: 按人工精选顺序排列。

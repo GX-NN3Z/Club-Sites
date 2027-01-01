@@ -1,0 +1,9 @@
+title: 机器人活动图集
+summary: 开放日与日常社团活动的记录。
+order: 2
+images:
+  - src: gallery/local.png
+    alt: 机器人社团活动照片
+    caption: 社团活动记录
+  - src: https://picsum.photos/seed/robot-gallery/640/360
+    alt: 机器人演示

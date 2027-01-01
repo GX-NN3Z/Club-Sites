@@ -1,0 +1,25 @@
+---
+import { Image as AstroImage } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import type { ResolvedImageProps } from '../../schemas/component-props';
+
+type Props = ResolvedImageProps;
+const { image, caption } = Astro.props;
+const local = !image.external && typeof image.src !== 'string';
+---
+<figure class="image-figure">
+  {local ? (
+    <AstroImage src={image.src as ImageMetadata} alt={image.alt} loading="lazy" />
+  ) : (
+    <img
+      src={image.src as string}
+      alt={image.alt}
+      width={image.width}
+      height={image.height}
+      loading="lazy"
+      decoding="async"
+      data-external={image.external ? 'true' : 'false'}
+    />
+  )}
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>
