@@ -46,11 +46,20 @@ import {
 } from './path-policy';
 import {
   AssetResolutionError,
+  CLUB_BANNER_NAME,
+  CLUB_DEFAULT_COVER_NAME,
+  CLUB_LOGO_NAME,
+  SITE_ICON_NAME,
+  clubMemberAvatarPattern,
   isStructuralAsset,
   locateFileRef,
   locateImageRef,
 } from './asset-resolver';
-import { resolveLinkTarget, type LinkOwnerModel } from './link-resolver';
+import {
+  resolveLinkTarget,
+  resolveNavTarget,
+  type LinkOwnerModel,
+} from './link-resolver';
 import { validateMdx } from './mdx-validate';
 import {
   parseDurationMinutes,
@@ -170,14 +179,26 @@ function addZodIssues(
   prefix = '',
 ): void {
   for (const issue of error.issues ?? []) {
-    const field = [prefix, ...(issue.path ?? [])].filter(Boolean).join('.');
-    diagnostics.push({
-      severity: 'error',
-      code: 'SCHEMA',
-      message: issue.message,
-      file,
-      field: field || undefined,
-    });
+    const pathParts = issue.path ?? [];
+    // strictObject reports unknown keys as one `unrecognized_keys` issue with
+    // an empty path. Emit one diagnostic per key (keeping any parent path) so
+    // `field` is the actual author field, never a pseudo-nested `a.b`.
+    const keys =
+      issue.code === 'unrecognized_keys' && Array.isArray(issue.keys)
+        ? issue.keys
+        : [undefined];
+    for (const key of keys) {
+      const field = [prefix, ...pathParts, key]
+        .filter((part) => part !== undefined && part !== '')
+        .join('.');
+      diagnostics.push({
+        severity: 'error',
+        code: 'SCHEMA',
+        message: issue.message,
+        file,
+        field: field || undefined,
+      });
+    }
   }
 }
 
@@ -214,13 +235,12 @@ function findMemberAvatar(
   club: string,
   memberId: string,
 ): AssetRecord | undefined {
-  const prefix = `members/${memberId}.`;
+  const pattern = clubMemberAvatarPattern(memberId);
   return index.files.find(
     (record) =>
       record.scope === 'club' &&
       record.club === club &&
-      record.logical.startsWith(prefix) &&
-      !record.logical.slice(prefix.length).includes('/'),
+      pattern.test(record.logical),
   );
 }
 
@@ -382,17 +402,27 @@ function analyzeEntry(
   }
 
   let id: string;
-  let slug: string;
+  let normalizedFileId: string;
   try {
     // The file name is the stable entry id (including case), so it matches the
     // private asset directory. The URL segment uses the normalized slug.
-    const normalizedFileId = assertSlug(fileId, { label: '条目 id' });
+    normalizedFileId = assertSlug(fileId, { label: '条目 id' });
     id = fileId;
-    slug = parsed.data.slug
-      ? assertSlug(parsed.data.slug, { label: '条目 slug' })
-      : normalizedFileId;
   } catch (error) {
-    addError(diagnostics, 'SLUG', (error as Error).message, { file });
+    addError(diagnostics, 'SLUG', (error as Error).message, { file, field: 'id' });
+    return undefined;
+  }
+
+  let slug: string;
+  try {
+    // An explicit empty/blank slug must be an error rather than a silent
+    // fallback to the file name.
+    slug =
+      parsed.data.slug !== undefined
+        ? assertSlug(parsed.data.slug, { label: '条目 slug' })
+        : normalizedFileId;
+  } catch (error) {
+    addError(diagnostics, 'SLUG', (error as Error).message, { file, field: 'slug' });
     return undefined;
   }
 
@@ -461,6 +491,7 @@ function analyzeSitePage(
   if (raw.data.club !== undefined || raw.data.type !== undefined) {
     addError(diagnostics, 'SITE_PAGE_FORBIDDEN_FIELD', '站点页 frontmatter 不能写 club/type；它们由路径决定。', {
       file,
+      field: raw.data.club !== undefined ? 'club' : 'type',
     });
     return undefined;
   }
@@ -470,6 +501,17 @@ function analyzeSitePage(
   if (!parsed.success) {
     addZodIssues(diagnostics, parsed.error, file);
     return undefined;
+  }
+
+  // `slug` does not change site page routes (`/` and `/about` are fixed), but
+  // an explicit slug still has to be a valid slug.
+  if (parsed.data.slug !== undefined) {
+    try {
+      assertSlug(parsed.data.slug, { label: '站点页 slug' });
+    } catch (error) {
+      addError(diagnostics, 'SLUG', (error as Error).message, { file, field: 'slug' });
+      return undefined;
+    }
   }
 
   const mdx = validateMdx(raw.body ?? '', {
@@ -637,6 +679,18 @@ export function validateSite(model: SiteModel): Diagnostic[] {
       );
     }
   }
+  // The site template directory is closed: extra templates are never routed
+  // and would silently rot. Club overrides are checked separately below.
+  for (const name of templateFiles.site) {
+    if (!requiredTemplates.has(name)) {
+      addError(
+        diagnostics,
+        'TEMPLATE_UNKNOWN',
+        `全站模板 "${name}.astro" 不是已知模板；站点模板目录不能包含额外模板`,
+        { file: `src/site/templates/${name}.astro` },
+      );
+    }
+  }
 
   for (const [club, names] of Object.entries(templateFiles.clubs)) {
     for (const name of names) {
@@ -682,7 +736,7 @@ export function validateSite(model: SiteModel): Diagnostic[] {
   // Site nav and club links.
   for (const item of site.nav) {
     try {
-      resolveLinkTarget(ownerModel, pathPolicy, item.to);
+      resolveNavTarget(ownerModel, pathPolicy, item.to);
     } catch (error) {
       addError(diagnostics, 'LINK_TARGET', `${item.label}: ${(error as Error).message}`, {
         file: 'src/site/content/meta.yaml',
@@ -694,7 +748,7 @@ export function validateSite(model: SiteModel): Diagnostic[] {
   for (const club of clubs) {
     for (const item of club.meta.nav) {
       try {
-        resolveLinkTarget(ownerModel, pathPolicy, item.to, club.slug);
+        resolveNavTarget(ownerModel, pathPolicy, item.to, club.slug);
       } catch (error) {
         addError(diagnostics, 'LINK_TARGET', `${item.label}: ${(error as Error).message}`, {
           file: `src/clubs/${club.slug}/meta.yaml`,
@@ -1011,7 +1065,12 @@ export function validateSite(model: SiteModel): Diagnostic[] {
       );
     }
 
-    const stem = record.logical.replace(/\.[^.]+$/, '');
+    const rawStem = record.logical.replace(/\.[^.]+$/, '');
+    // Member ids are case-sensitive (`Foo` and `foo` are distinct members), so
+    // `members/` stems keep their case. Fixed-name club images and site brand
+    // paths are matched case-insensitively, so their stems are lowercased.
+    const keepsCase = record.scope === 'club' && record.logical.startsWith('members/');
+    const stem = keepsCase ? rawStem : rawStem.toLowerCase();
     const groupKey = `${record.scope}|${record.club ?? ''}|${stem}`;
     const group = structuralGroups.get(groupKey) ?? [];
     group.push(record);
@@ -1090,17 +1149,22 @@ export function validateSite(model: SiteModel): Diagnostic[] {
     }
   }
 
-  // Id uniqueness within (club, type); slug uniqueness is separate because
-  // the slug can be overridden independently. Examples are checked separately
-  // from published entries so a fixture cannot shadow a real entry id.
+  // Entry ids are unique within a club across all types: an entry id addresses
+  // the private asset directory (`assets/entries/{id}/`), which has no type
+  // segment. Slug uniqueness stays per (club, type) because entry URLs include
+  // the type segment. Examples are checked separately from published entries
+  // so a fixture cannot shadow a real entry id.
   const seenIds = new Map<string, string>();
   for (const entry of entries) {
-    const key = `${entry.example ? 'example|' : ''}${entry.club}|${entry.type}|${entry.id}`;
+    const key = `${entry.example ? 'example|' : ''}${entry.club}|${entry.id}`;
     const previous = seenIds.get(key);
     if (previous) {
-      addError(diagnostics, 'ENTRY_ID_COLLISION', `条目 id "${entry.id}" 与 ${previous} 冲突`, {
-        file: entry.filePath,
-      });
+      addError(
+        diagnostics,
+        'ENTRY_ID_COLLISION',
+        `条目 id "${entry.id}" 与 ${previous} 冲突；同一社团内条目 id 必须唯一（跨 type 也不允许）`,
+        { file: entry.filePath, field: 'id' },
+      );
     }
     seenIds.set(key, entry.filePath);
   }
@@ -1221,9 +1285,11 @@ export function analyzeSite(input: RawSiteInput): SiteAnalysis {
       });
     }
 
-    const logoRecord = findAsset(assetIndex, slug, (logical) => /^logo\./i.test(logical));
-    const bannerRecord = findAsset(assetIndex, slug, (logical) => /^banner\./i.test(logical));
-    const defaultCoverRecord = findAsset(assetIndex, slug, (logical) => /^default-cover\./i.test(logical));
+    const logoRecord = findAsset(assetIndex, slug, (logical) => CLUB_LOGO_NAME.test(logical));
+    const bannerRecord = findAsset(assetIndex, slug, (logical) => CLUB_BANNER_NAME.test(logical));
+    const defaultCoverRecord = findAsset(assetIndex, slug, (logical) =>
+      CLUB_DEFAULT_COVER_NAME.test(logical),
+    );
 
     clubs.push({
       slug: clubSlug,
@@ -1268,7 +1334,7 @@ export function analyzeSite(input: RawSiteInput): SiteAnalysis {
   const routes = buildRoutes(clubs, entries);
 
   const siteIconRecord = assetIndex.files.find(
-    (record) => record.scope === 'site' && /^brand\/icon\./i.test(record.logical),
+    (record) => record.scope === 'site' && SITE_ICON_NAME.test(record.logical),
   );
 
   const model: SiteModel = {

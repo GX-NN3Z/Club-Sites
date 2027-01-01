@@ -46,6 +46,56 @@ describe('validateMdx', () => {
     expect(result.diagnostics.filter((item) => item.code === 'MDX_LINK_REFERENCE').length).toBeGreaterThanOrEqual(2);
   });
 
+  it('allows GFM tables, task lists, strikethrough, autolink literals and footnotes', () => {
+    const result = validateMdx(
+      [
+        '| 列 A | 列 B |',
+        '| --- | --- |',
+        '| 1 | 2 |',
+        '',
+        '- [x] 完成',
+        '- [ ] 未完成',
+        '',
+        '~~删除线~~',
+        '',
+        'https://example.com/auto 与 www.example.com',
+        '',
+        '脚注[^1]',
+        '',
+        '[^1]: 脚注内容',
+      ].join('\n'),
+      { filePath: 'gfm.mdx' },
+    );
+    expect(result.diagnostics).toEqual([]);
+    expect(result.components).toEqual([]);
+    expect(result.images).toEqual([]);
+    expect(result.links).toEqual([]);
+  });
+
+  it('treats footnotes as GFM while still rejecting reference-style links and definitions', () => {
+    const footnote = validateMdx('正文[^note]\n\n[^note]: 说明\n', {
+      filePath: 'footnote.mdx',
+    });
+    expect(footnote.diagnostics).toEqual([]);
+
+    const reference = validateMdx('[文字][id]\n\n[id]: https://example.com\n', {
+      filePath: 'reference.mdx',
+    });
+    const codes = reference.diagnostics.map((item) => item.code);
+    expect(codes).toContain('MDX_LINK_REFERENCE');
+    expect(codes).not.toContain('MDX_LINK_INTERNAL');
+  });
+
+  it('applies GFM in plain Markdown mode as well', () => {
+    const result = validateMdx(
+      ['| A | B |', '| - | - |', '| 1 | 2 |', '', '~~x~~', '', '脚注[^1]', '', '[^1]: 说明'].join(
+        '\n',
+      ),
+      { filePath: 'gfm.md', mdx: false },
+    );
+    expect(result.diagnostics).toEqual([]);
+  });
+
   it('rejects non-literal props', () => {
     const result = validateMdx('<Badge text={someValue} variant="accent" />', {
       filePath: 'non-literal.mdx',

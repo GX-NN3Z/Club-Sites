@@ -87,5 +87,32 @@ export function createLinkResolver(model: LinkOwnerModel, policy: PathPolicy) {
   return {
     resolve: (target: LinkTarget, currentClub?: string): string =>
       resolveLinkTarget(model, policy, target, currentClub),
+    resolveNav: (target: LinkTarget, currentClub?: string): string | undefined =>
+      resolveNavTarget(model, policy, target, currentClub),
   };
+}
+
+/**
+ * Navigation targets resolve like content links, except that a `type-list`
+ * pointing at a known club with no published entries is omitted (`undefined`)
+ * instead of being an error: the site only generates list pages for
+ * non-empty (club, type) pairs. Explicit content links still go through
+ * `resolveLinkTarget` and keep throwing for an empty type list.
+ */
+export function resolveNavTarget(
+  model: LinkOwnerModel,
+  policy: PathPolicy,
+  target: LinkTarget,
+  currentClub?: string,
+): string | undefined {
+  if (target.to === 'type-list') {
+    const club = target.club ?? currentClub;
+    if (club !== undefined && model.clubs.some((item) => item.slug === club)) {
+      const hasEntries = model.entries.some(
+        (entry) => entry.club === club && entry.type === target.type,
+      );
+      if (!hasEntries) return undefined;
+    }
+  }
+  return resolveLinkTarget(model, policy, target, currentClub);
 }

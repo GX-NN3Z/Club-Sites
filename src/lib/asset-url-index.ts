@@ -13,7 +13,9 @@ const modules = import.meta.glob(
     '!/src/site/content/assets/**/_*/**/*',
     '!/src/site/content/assets/**/_*',
   ],
-  { eager: true, query: '?url', import: 'default' },
+  // `no-inline` keeps small attachments (e.g. a .txt) as real files under
+  // /_astro/ instead of letting Vite inline them as data: URLs.
+  { eager: true, query: '?url&no-inline', import: 'default' },
 ) as Record<string, string>;
 
 export const assetUrls = new Map(

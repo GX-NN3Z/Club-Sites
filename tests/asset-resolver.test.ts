@@ -75,6 +75,16 @@ const assets: AssetIndex = {
       bytes: 100,
       image: { src: '/_astro/Cover.Png', width: 640, height: 360, format: 'png' } as any,
     },
+    {
+      key: 'entry:robotics/open-day/photo..png',
+      filePath: 'src/clubs/robotics/content/assets/entries/open-day/photo..png',
+      scope: 'entry',
+      club: 'robotics',
+      entryId: 'open-day',
+      logical: 'photo..png',
+      bytes: 100,
+      image: { src: '/_astro/photo..png', width: 640, height: 360, format: 'png' } as any,
+    },
   ],
   records: new Map(),
 };
@@ -173,5 +183,61 @@ describe('asset resolution', () => {
     expect(() =>
       resolveImageRef({ src: 'Cover.Png', alt: '混合大小写' }, entryScope, assets, hosts),
     ).toThrow(AssetResolutionError);
+  });
+
+  it('treats dots inside a logical name as literal characters, not traversal', () => {
+    const resolved = resolveImageRef(
+      { src: 'photo..png', alt: '双点文件名' },
+      entryScope,
+      assets,
+      hosts,
+    );
+    expect((resolved.src as any).src).toBe('/_astro/photo..png');
+
+    // `../x` is still rejected, but because the logical name is missing, not
+    // because it is treated as a filesystem path.
+    try {
+      resolveImageRef({ src: '../x', alt: '穿越尝试' }, entryScope, assets, hosts);
+      throw new Error('expected resolution to fail');
+    } catch (error) {
+      expect(error).toBeInstanceOf(AssetResolutionError);
+      expect((error as AssetResolutionError).code).toBe('ASSET_NOT_FOUND');
+    }
+
+    // Backslashes and absolute paths remain invalid logical names.
+    expect(() =>
+      resolveImageRef({ src: 'a\\b.png', alt: '反斜杠' }, entryScope, assets, hosts),
+    ).toThrow(AssetResolutionError);
+    expect(() =>
+      resolveImageRef({ src: '/etc/passwd', alt: '绝对路径' }, entryScope, assets, hosts),
+    ).toThrow(AssetResolutionError);
+  });
+
+  it('classifies structural assets with exact names and case rules', () => {
+    const record = (scope: 'club' | 'site' | 'entry', logical: string) =>
+      ({
+        key: `${scope}:${logical}`,
+        filePath: logical,
+        scope,
+        logical,
+        bytes: 100,
+      }) as any;
+
+    expect(isStructuralAsset(record('club', 'logo.png'))).toBe(true);
+    expect(isStructuralAsset(record('club', 'Logo.PNG'))).toBe(true);
+    expect(isStructuralAsset(record('club', 'banner.jpg'))).toBe(true);
+    expect(isStructuralAsset(record('club', 'default-cover.webp'))).toBe(true);
+    expect(isStructuralAsset(record('club', 'members/alice.png'))).toBe(true);
+    expect(isStructuralAsset(record('club', 'members/a.b.png'))).toBe(true);
+    expect(isStructuralAsset(record('club', 'logo.old.png'))).toBe(false);
+    expect(isStructuralAsset(record('club', 'Members/alice.png'))).toBe(false);
+    expect(isStructuralAsset(record('club', 'members/'))).toBe(false);
+
+    expect(isStructuralAsset(record('site', 'brand/icon.png'))).toBe(true);
+    expect(isStructuralAsset(record('site', 'Brand/icon.png'))).toBe(true);
+    expect(isStructuralAsset(record('site', 'Brand/sub/anything.txt'))).toBe(true);
+    expect(isStructuralAsset(record('site', 'brands/icon.png'))).toBe(false);
+    expect(isStructuralAsset(record('site', 'images/brand/icon.png'))).toBe(false);
+    expect(isStructuralAsset(record('entry', 'logo.png'))).toBe(false);
   });
 });

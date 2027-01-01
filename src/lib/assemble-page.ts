@@ -26,7 +26,7 @@ import { createPathPolicy, type PathPolicy } from './path-policy';
 import { createLinkResolver } from './link-resolver';
 import { AssetResolver } from './asset-resolver';
 import { bindComponents } from './bind-components';
-import { resolveSeo, resolveTheme } from './meta-resolve';
+import { resolveSeo, resolveTheme, type PageMetaInput } from './meta-resolve';
 import { formatSiteDateTime, parseSiteDateTime } from './time';
 import type { ClubRecord, EntryRecord, RouteSpec, SiteModel } from './site-model';
 
@@ -115,6 +115,11 @@ function imageUrl(image: ResolvedImage): string {
   return typeof image.src === 'string' ? image.src : image.src.src;
 }
 
+function toPageMeta(data: SiteModel['pages'][number]['data'] | undefined): PageMetaInput | undefined {
+  if (!data) return undefined;
+  return { title: data.title, summary: data.summary, theme: data.theme, seo: data.seo };
+}
+
 function resolveSeoImage(
   model: SiteModel,
   ref: ImageRef,
@@ -176,10 +181,10 @@ function createSiteView(model: SiteModel, linkResolver: ReturnType<typeof create
     timezone: model.site.timezone,
     homeHref: linkResolver.resolve({ to: 'site-index' }),
     icon,
-    nav: model.site.nav.map((item) => ({
-      label: item.label,
-      href: linkResolver.resolve(item.to),
-    })),
+    nav: model.site.nav.flatMap((item) => {
+      const href = linkResolver.resolveNav(item.to);
+      return href === undefined ? [] : [{ label: item.label, href }];
+    }),
     footer: model.site.footer,
     externalImageHosts: model.site.externalImageHosts,
   };
@@ -193,10 +198,10 @@ function createClubView(
     slug: club.slug,
     name: club.meta.name,
     intro: club.meta.intro,
-    nav: club.meta.nav.map((item) => ({
-      label: item.label,
-      href: linkResolver.resolve(item.to, club.slug),
-    })),
+    nav: club.meta.nav.flatMap((item) => {
+      const href = linkResolver.resolveNav(item.to, club.slug);
+      return href === undefined ? [] : [{ label: item.label, href }];
+    }),
     members: club.meta.members,
     links: club.meta.links,
     logo: club.logo,
@@ -297,11 +302,12 @@ export async function assemblePage(
   if (route.kind === 'site') {
     const page = model.pages.find((item) => item.page === route.page && !item.example);
     const data = page?.data;
+    const meta = toPageMeta(data);
     const bound = bind({});
-    const theme = resolveTheme(model.site, undefined, data);
+    const theme = resolveTheme(model.site, undefined, meta);
     const seo = resolveSeo({
       site: model.site,
-      page: data,
+      page: meta,
       fallbackTitle: data?.title ?? model.site.name,
       resolveOgImage: (ref, layer) => resolveSeoImage(model, ref, layer, {}),
     });
@@ -324,7 +330,7 @@ export async function assemblePage(
     const seo = resolveSeo({
       site: model.site,
       club: club.meta,
-      fallbackTitle: club.meta.name,
+      fallbackTitle: route.page === 'about' ? `关于 ${club.meta.name}` : club.meta.name,
       resolveOgImage: (ref, layer) => resolveSeoImage(model, ref, layer, { club }),
     });
     const services = { ...baseServices(bound), theme, seo, club: clubView };
@@ -352,7 +358,10 @@ export async function assemblePage(
     const seo = resolveSeo({
       site: model.site,
       club: club.meta,
-      page: { title: meta.label, description: meta.intro ?? meta.listIntro },
+      page: {
+        title: `${club.meta.name}${meta.label}`,
+        summary: meta.intro ?? meta.listIntro,
+      },
       fallbackTitle: meta.label,
       resolveOgImage: (ref, layer) => resolveSeoImage(model, ref, layer, { club }),
     });
@@ -389,7 +398,7 @@ export async function assemblePage(
     club: club.meta,
     page: {
       title: entry.data.title,
-      description: entry.data.summary,
+      summary: entry.data.summary,
       theme: entry.data.theme,
       seo: entry.data.seo,
     },

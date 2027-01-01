@@ -15,7 +15,7 @@ interface Props {
 const { site, club, seo, theme, components } = Astro.props;
 ---
 <BaseLayout site={site} seo={seo} theme={theme} nav={club.nav}>
-  <section class="club-hero" data-layout="club">
+  <section class="club-hero">
     {club.logo && <components.Image src={club.logo.src} alt={club.logo.alt} />}
     <div>
       <h1>{club.name}</h1>

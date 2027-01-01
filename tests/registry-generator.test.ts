@@ -1,4 +1,4 @@
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +13,27 @@ async function makeRoot(): Promise<string> {
   await cp(join(repoRoot, 'src'), join(root, 'src'), { recursive: true });
   roots.push(root);
   return root;
+}
+
+async function addClubFiles(
+  root: string,
+  club: string,
+  options: { template?: string; component?: string },
+): Promise<void> {
+  if (options.template) {
+    await mkdir(join(root, 'src/clubs', club, 'templates'), { recursive: true });
+    await writeFile(
+      join(root, 'src/clubs', club, 'templates', `${options.template}.astro`),
+      '<div />',
+    );
+  }
+  if (options.component) {
+    await mkdir(join(root, 'src/clubs', club, 'components'), { recursive: true });
+    await writeFile(
+      join(root, 'src/clubs', club, 'components', `${options.component}.astro`),
+      '<div />',
+    );
+  }
 }
 
 afterEach(async () => {
@@ -47,5 +68,60 @@ describe('generateRegistry', () => {
     const root = await makeRoot();
     await writeFile(join(root, 'src/site/components/Extra.astro'), '<div />');
     await expect(generateRegistry(root)).rejects.toThrow('没有 props 契约');
+  });
+
+  it('rejects a site template without a contract instead of writing a broken registry', async () => {
+    const root = await makeRoot();
+    await writeFile(join(root, 'src/site/templates/helper.astro'), '<div />');
+    await expect(generateRegistry(root)).rejects.toThrow(
+      '存在没有契约的站点模板: helper.astro',
+    );
+  });
+
+  it('generates unique identifiers when Unicode or punctuated clubs override the same template/component', async () => {
+    const root = await makeRoot();
+    const clubs = ['机器人', '摄影社', 'a-b', 'a_b'];
+    for (const club of clubs) {
+      await addClubFiles(root, club, { template: 'club_activity', component: 'Badge' });
+    }
+
+    const result = await generateRegistry(root);
+    const output = await readFile(result.generatedPath, 'utf8');
+    const imports = [...output.matchAll(/^import ([A-Za-z0-9_]+) from '([^']+)';$/gm)].map(
+      (match) => ({ ident: match[1], path: match[2] }),
+    );
+    const idents = imports.map((item) => item.ident);
+    // No duplicate import identifiers anywhere in the generated file.
+    expect(new Set(idents).size).toBe(idents.length);
+
+    const byPath = new Map(imports.map((item) => [item.path, item.ident]));
+    for (const club of clubs) {
+      const templateIdent = byPath.get(`../clubs/${club}/templates/club_activity.astro`);
+      const componentIdent = byPath.get(`../clubs/${club}/components/Badge.astro`);
+      expect(templateIdent, `${club} template import`).toBeDefined();
+      expect(componentIdent, `${club} component import`).toBeDefined();
+      expect(templateIdent).not.toBe(componentIdent);
+
+      // The same identifier is used by the import, contract assertion and map.
+      expect(output).toContain(
+        `export type _check_${templateIdent} = Assert<Compatible<ComponentProps<typeof ${templateIdent}>, TemplateContracts["club_activity"]>>;`,
+      );
+      expect(output).toContain(`"club_activity": ${templateIdent},`);
+      expect(output).toContain(
+        `export type _check_${componentIdent} = Assert<Compatible<ComponentProps<typeof ${componentIdent}>, ComponentResolvedContracts["Badge"]>>;`,
+      );
+      expect(output).toContain(`"Badge": ${componentIdent},`);
+    }
+    // Both colliding clubs keep their own import.
+    for (const club of ['机器人', '摄影社', 'a-b', 'a_b']) {
+      expect(
+        imports.filter((item) => item.path === `../clubs/${club}/templates/club_activity.astro`),
+      ).toHaveLength(1);
+      expect(
+        imports.filter((item) => item.path === `../clubs/${club}/components/Badge.astro`),
+      ).toHaveLength(1);
+    }
+    // Deterministic, idempotent output.
+    expect((await generateRegistry(root)).changed).toBe(false);
   });
 });

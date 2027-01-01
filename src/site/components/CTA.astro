@@ -4,7 +4,7 @@ import type { ResolvedCtaProps } from '../../schemas/component-props';
 type Props = ResolvedCtaProps;
 const { title, summary, label = '了解更多', to } = Astro.props;
 ---
-<section class="cta" data-cta="site">
+<section class="cta">
   <h2>{title}</h2>
   {summary && <p>{summary}</p>}
   <a href={to}>{label}</a>

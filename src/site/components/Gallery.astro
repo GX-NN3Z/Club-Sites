@@ -5,6 +5,6 @@ import type { ResolvedGalleryProps } from '../../schemas/component-props';
 type Props = ResolvedGalleryProps;
 const { images, columns = 3 } = Astro.props;
 ---
-<div class="gallery" data-gallery="site" style={`--gallery-columns:${columns}`}>
+<div class="gallery" style={`--gallery-columns:${columns}`}>
   {images.map((image) => <Image image={image} caption={image.caption} />)}
 </div>

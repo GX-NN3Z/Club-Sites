@@ -112,10 +112,10 @@ function parseLocalRef(
       looked: 'entry private / club shared / site shared',
     });
   }
-  if (src.includes('..') || src.includes('\\')) {
+  if (src.includes('\\')) {
     throw new AssetResolutionError({
       code: 'ASSET_PATH_TRAVERSAL',
-      message: `资源逻辑名不能包含 ".." 或反斜杠："${src}"`,
+      message: `资源逻辑名不能包含反斜杠："${src}"`,
       ref: src,
       looked: 'entry private / club shared / site shared',
     });
@@ -301,17 +301,49 @@ export function resolveFileRef(
   return { src: record.url, label: ref.label };
 }
 
+/**
+ * Structural asset name rules, shared by the asset resolver and the site model
+ * preflight so both agree on what is exempt from content reference counting.
+ *
+ * - club fixed images: `logo.*`, `banner.*`, `default-cover.*` — exact base
+ *   name with a single extension, case-insensitive.
+ * - club member avatars: `members/<id>.*` — the `members/` prefix is
+ *   case-sensitive, the id may contain dots (only the last dot separates the
+ *   extension).
+ * - site brand: anything under `brand/` (prefix case-insensitive).
+ * - site icon: exactly `brand/icon.*` (case-insensitive).
+ */
+export const CLUB_LOGO_NAME = /^logo\.[^.]+$/i;
+export const CLUB_BANNER_NAME = /^banner\.[^.]+$/i;
+export const CLUB_DEFAULT_COVER_NAME = /^default-cover\.[^.]+$/i;
+export const CLUB_MEMBER_AVATAR_NAME = /^members\/.+\.[^.]+$/;
+export const SITE_BRAND_PREFIX = /^brand\//i;
+export const SITE_ICON_NAME = /^brand\/icon\.[^.]+$/i;
+
+export function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Exact `members/<id>.<ext>` pattern for one member id. The id is escaped so
+ * dots or regex metacharacters inside it are matched literally; only the last
+ * dot is treated as the extension separator.
+ */
+export function clubMemberAvatarPattern(memberId: string): RegExp {
+  return new RegExp(`^members/${escapeRegExp(memberId)}\\.[^.]+$`);
+}
+
 export function isStructuralAsset(record: AssetRecord): boolean {
   if (record.scope === 'club') {
     return (
-      /^logo\./i.test(record.logical) ||
-      /^banner\./i.test(record.logical) ||
-      /^default-cover\./i.test(record.logical) ||
-      /^members\//.test(record.logical)
+      CLUB_LOGO_NAME.test(record.logical) ||
+      CLUB_BANNER_NAME.test(record.logical) ||
+      CLUB_DEFAULT_COVER_NAME.test(record.logical) ||
+      CLUB_MEMBER_AVATAR_NAME.test(record.logical)
     );
   }
   if (record.scope === 'site') {
-    return /^brand\//.test(record.logical);
+    return SITE_BRAND_PREFIX.test(record.logical);
   }
   return false;
 }

@@ -8,7 +8,7 @@ const { Hero, Card } = components;
 ---
 <ClubLayout site={site} club={club} seo={seo} theme={theme} components={components}>
   <Hero title={data.meta.pluralLabel} subtitle={data.meta.intro} />
-  {data.meta.listIntro && <p data-field="list-intro">{data.meta.listIntro}</p>}
+  {data.meta.listIntro && <p>{data.meta.listIntro}</p>}
   <div class="card-grid">
     {data.entries.map((entry) => (
       <Card title={entry.title} summary={entry.summary} cover={entry.cover} to={entry.to} />

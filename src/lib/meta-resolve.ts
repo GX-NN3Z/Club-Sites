@@ -11,7 +11,8 @@ import { themeDefaults } from '../schemas/page-meta';
 
 export type PageMetaInput = {
   title?: string;
-  description?: string;
+  /** Entry/page summary; used as the SEO description unless `seo.description` overrides it. */
+  summary?: string;
   theme?: ThemeOverride;
   seo?: SeoOverride;
 };
@@ -55,7 +56,7 @@ export function resolveSeo(args: {
 
   const description =
     page?.seo?.description ??
-    page?.description ??
+    page?.summary ??
     club?.seo?.description ??
     club?.intro ??
     site.seo?.description ??

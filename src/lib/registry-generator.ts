@@ -13,6 +13,27 @@ function sanitize(value: string): string {
   return value.replace(/[^A-Za-z0-9_]/g, '_');
 }
 
+/**
+ * Allocate identifiers that are unique within one generated file. Sanitizing
+ * non-ASCII club slugs or names such as `a-b`/`a_b` maps different sources to
+ * the same base, so colliding bases get a deterministic `_2`, `_3`, ... suffix.
+ * Scan order is sorted, so the assignment is stable and regeneration is
+ * idempotent.
+ */
+function createIdentAllocator(): (base: string) => string {
+  const used = new Set<string>();
+  return (base: string) => {
+    let ident = base;
+    let suffix = 2;
+    while (used.has(ident)) {
+      ident = `${base}_${suffix}`;
+      suffix += 1;
+    }
+    used.add(ident);
+    return ident;
+  };
+}
+
 async function listAstroFiles(dir: string): Promise<string[]> {
   try {
     const entries = await fs.readdir(dir, { withFileTypes: true });
@@ -64,6 +85,15 @@ export async function generateRegistry(root = process.cwd()): Promise<GenerateRe
   const missingTemplates = requiredSiteTemplates.filter((name) => !siteTemplates.includes(name));
   if (missingTemplates.length > 0) {
     throw new Error(`缺少全站模板: ${missingTemplates.map((name) => `${name}.astro`).join(', ')}`);
+  }
+
+  const extraTemplates = siteTemplates.filter(
+    (name) => !requiredSiteTemplates.includes(name),
+  );
+  if (extraTemplates.length > 0) {
+    throw new Error(
+      `存在没有契约的站点模板: ${extraTemplates.map((name) => `${name}.astro`).join(', ')}`,
+    );
   }
 
   const missingComponents = componentNames.filter((name) => !siteComponents.includes(name));
@@ -118,9 +148,15 @@ export async function generateRegistry(root = process.cwd()): Promise<GenerateRe
   const componentImports: string[] = [];
   const clubTemplateImports: string[] = [];
   const clubComponentImports: string[] = [];
+  const allocIdent = createIdentAllocator();
+  const siteTemplateIdents = new Map<string, string>();
+  const siteComponentIdents = new Map<string, string>();
+  const clubTemplateIdents: Record<string, Record<string, string>> = {};
+  const clubComponentIdents: Record<string, Record<string, string>> = {};
 
   for (const name of siteTemplates) {
-    const ident = `T_${sanitize(name)}`;
+    const ident = allocIdent(`T_${sanitize(name)}`);
+    siteTemplateIdents.set(name, ident);
     siteTemplateImports.push(`import ${ident} from '../site/templates/${name}.astro';`);
     templateImports.push(
       `export type _check_${ident} = Assert<Compatible<ComponentProps<typeof ${ident}>, TemplateContracts[${JSON.stringify(name)}]>>;`,
@@ -128,7 +164,8 @@ export async function generateRegistry(root = process.cwd()): Promise<GenerateRe
   }
 
   for (const name of siteComponents) {
-    const ident = `C_${sanitize(name)}`;
+    const ident = allocIdent(`C_${sanitize(name)}`);
+    siteComponentIdents.set(name, ident);
     componentImports.push(`import ${ident} from '../site/components/${name}.astro';`);
     templateImports.push(
       `export type _check_${ident} = Assert<Compatible<ComponentProps<typeof ${ident}>, ComponentResolvedContracts[${JSON.stringify(name)}]>>;`,
@@ -136,8 +173,10 @@ export async function generateRegistry(root = process.cwd()): Promise<GenerateRe
   }
 
   for (const club of clubs) {
+    clubTemplateIdents[club] = {};
     for (const name of clubTemplates[club] ?? []) {
-      const ident = `CT_${sanitize(club)}_${sanitize(name)}`;
+      const ident = allocIdent(`CT_${sanitize(club)}_${sanitize(name)}`);
+      clubTemplateIdents[club][name] = ident;
       clubTemplateImports.push(
         `import ${ident} from '../clubs/${club}/templates/${name}.astro';`,
       );
@@ -145,8 +184,10 @@ export async function generateRegistry(root = process.cwd()): Promise<GenerateRe
         `export type _check_${ident} = Assert<Compatible<ComponentProps<typeof ${ident}>, TemplateContracts[${JSON.stringify(name)}]>>;`,
       );
     }
+    clubComponentIdents[club] = {};
     for (const name of clubOverrides[club] ?? []) {
-      const ident = `CC_${sanitize(club)}_${sanitize(name)}`;
+      const ident = allocIdent(`CC_${sanitize(club)}_${sanitize(name)}`);
+      clubComponentIdents[club][name] = ident;
       clubComponentImports.push(
         `import ${ident} from '../clubs/${club}/components/${name}.astro';`,
       );
@@ -166,7 +207,7 @@ export async function generateRegistry(root = process.cwd()): Promise<GenerateRe
 
   lines.push('export const siteTemplates = {');
   for (const name of siteTemplates) {
-    lines.push(`  ${JSON.stringify(name)}: T_${sanitize(name)},`);
+    lines.push(`  ${JSON.stringify(name)}: ${siteTemplateIdents.get(name)},`);
   }
   lines.push('} as const;');
   lines.push('');
@@ -177,7 +218,7 @@ export async function generateRegistry(root = process.cwd()): Promise<GenerateRe
     if (names.length === 0) continue;
     lines.push(`  ${JSON.stringify(club)}: {`);
     for (const name of names) {
-      lines.push(`    ${JSON.stringify(name)}: CT_${sanitize(club)}_${sanitize(name)},`);
+      lines.push(`    ${JSON.stringify(name)}: ${clubTemplateIdents[club][name]},`);
     }
     lines.push('  },');
   }
@@ -186,7 +227,7 @@ export async function generateRegistry(root = process.cwd()): Promise<GenerateRe
 
   lines.push('export const siteComponents = {');
   for (const name of siteComponents) {
-    lines.push(`  ${JSON.stringify(name)}: C_${sanitize(name)},`);
+    lines.push(`  ${JSON.stringify(name)}: ${siteComponentIdents.get(name)},`);
   }
   lines.push('} as const;');
   lines.push('');
@@ -197,7 +238,7 @@ export async function generateRegistry(root = process.cwd()): Promise<GenerateRe
     if (names.length === 0) continue;
     lines.push(`  ${JSON.stringify(club)}: {`);
     for (const name of names) {
-      lines.push(`    ${JSON.stringify(name)}: CC_${sanitize(club)}_${sanitize(name)},`);
+      lines.push(`    ${JSON.stringify(name)}: ${clubComponentIdents[club][name]},`);
     }
     lines.push('  },');
   }

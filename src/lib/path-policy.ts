@@ -1,8 +1,15 @@
 import type { EntryType } from '../schemas/content-types';
 
-const SLUG_PATTERN = /^[\p{L}\p{N}][\p{L}\p{N}_-]*$/u;
-const RESERVED_SLUGS = new Set(['about']);
-const RESERVED_TYPE_URLS = new Set(['about', 'index']);
+// DESIGN §3.3: Unicode letters/digits, `-`, `_` and `.`; the first character
+// may not be `.` or `_` (and `_`-prefixed paths are not part of the build).
+const SLUG_PATTERN = /^[\p{L}\p{N}-][\p{L}\p{N}._-]*$/u;
+const WHITESPACE = /\s/u;
+const CONTROL_CHARACTER = /[\p{Cc}\p{Cf}]/u;
+// `sitemap.xml` and `robots.txt` are generated at the site root, so a club or
+// type URL segment with those names collides with a top-level static route.
+// Entry ids/slugs use `reserved: false` and may still use these names.
+const RESERVED_SLUGS = new Set(['about', 'sitemap.xml', 'robots.txt']);
+const RESERVED_TYPE_URLS = new Set(['about', 'index', 'sitemap.xml', 'robots.txt']);
 const RESERVED_TYPE_KEYS = new Set(['index']);
 
 export class PathPolicyError extends Error {
@@ -13,7 +20,9 @@ export class PathPolicyError extends Error {
 }
 
 export function normalizeSlug(input: string): string {
-  return input.normalize('NFC').trim().replace(/[A-Z]/g, (char) => char.toLowerCase());
+  // No implicit trimming: surrounding whitespace is invalid input and must be
+  // reported, not silently normalized away.
+  return input.normalize('NFC').replace(/[A-Z]/g, (char) => char.toLowerCase());
 }
 
 export function isReservedClubSlug(slug: string): boolean {
@@ -36,15 +45,29 @@ export function assertSlug(
   if (!slug) {
     throw new PathPolicyError(`${options.label} 不能为空`);
   }
-  if (slug.startsWith('_')) {
-    throw new PathPolicyError(`${options.label} 不能以 _ 开头`);
-  }
   if (slug.includes('/') || slug.includes('\\')) {
     throw new PathPolicyError(`${options.label} 不能包含路径分隔符`);
   }
+  if (WHITESPACE.test(slug)) {
+    throw new PathPolicyError(`${options.label} 不能包含空白字符；实际为 "${value}"`);
+  }
+  if (CONTROL_CHARACTER.test(slug)) {
+    throw new PathPolicyError(`${options.label} 不能包含控制字符；实际为 "${value}"`);
+  }
+  if (slug.startsWith('_')) {
+    throw new PathPolicyError(`${options.label} 不能以 _ 开头`);
+  }
+  if (slug === '.' || slug === '..') {
+    throw new PathPolicyError(`${options.label} 不能是 "." 或 ".."`);
+  }
+  if (slug.startsWith('.')) {
+    throw new PathPolicyError(
+      `${options.label} 不能以 . 开头；首字符必须是 Unicode 字母、数字或连字符`,
+    );
+  }
   if (!SLUG_PATTERN.test(slug)) {
     throw new PathPolicyError(
-      `${options.label} 只能包含 Unicode 字母、数字、连字符和下划线，且必须以字母或数字开头；实际为 "${value}"`,
+      `${options.label} 只能包含 Unicode 字母、数字、连字符、下划线和点，且必须以字母、数字或连字符开头；实际为 "${value}"`,
     );
   }
   if (options.reserved && RESERVED_SLUGS.has(slug)) {

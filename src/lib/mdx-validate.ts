@@ -1,5 +1,6 @@
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
+import remarkGfm from 'remark-gfm';
 import remarkMdx from 'remark-mdx';
 import { visit } from 'unist-util-visit';
 import {
@@ -148,8 +149,8 @@ export function validateMdx(
   let tree: unknown;
   try {
     tree = mdx
-      ? unified().use(remarkParse).use(remarkMdx).parse(source)
-      : unified().use(remarkParse).parse(source);
+      ? unified().use(remarkParse).use(remarkGfm).use(remarkMdx).parse(source)
+      : unified().use(remarkParse).use(remarkGfm).parse(source);
   } catch (error) {
     diagnostics.push({
       severity: 'error',

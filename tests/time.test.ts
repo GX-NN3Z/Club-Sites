@@ -37,6 +37,18 @@ describe('site time', () => {
     );
   });
 
+  it('keeps fractional seconds on local timestamps without shifting the clock', () => {
+    expect(parseSiteDateTime('2027-03-01 14:00:59.999', 'Asia/Shanghai').toISOString()).toBe(
+      '2027-03-01T06:00:59.999Z',
+    );
+    expect(parseSiteDateTime('2027-03-01 14:00:00.123', 'Asia/Shanghai').toISOString()).toBe(
+      '2027-03-01T06:00:00.123Z',
+    );
+    expect(parseSiteDateTime('2027-03-01 23:59:59.999', 'Asia/Shanghai').toISOString()).toBe(
+      '2027-03-01T15:59:59.999Z',
+    );
+  });
+
   it('rejects out-of-range calendar and clock components', () => {
     expect(() => parseSiteDateTime('2027-02-30 10:00', 'Asia/Shanghai')).toThrow();
     expect(() => parseSiteDateTime('2027-13-01 10:00', 'Asia/Shanghai')).toThrow();
@@ -50,6 +62,28 @@ describe('site time', () => {
     expect(
       parseSiteDateTime('2027-03-14 03:30', 'America/New_York').toISOString(),
     ).toBe('2027-03-14T07:30:00.000Z');
+  });
+
+  it('rejects local times that fall inside a DST spring-forward gap', () => {
+    // 02:30 does not exist in America/New_York on spring-forward day.
+    expect(() => parseSiteDateTime('2027-03-14 02:30', 'America/New_York')).toThrow(
+      /DST 跳变中不存在/,
+    );
+    expect(() => parseSiteDateTime('2027-03-14 02:30', 'America/New_York')).toThrow(
+      /America\/New_York/,
+    );
+  });
+
+  it('resolves ambiguous fall-back times to the earlier instant', () => {
+    // 01:30 occurs twice on fall-back day; the earlier occurrence is chosen
+    // regardless of whether the zone's offset is negative (New York) or
+    // positive (London).
+    expect(
+      parseSiteDateTime('2027-11-07 01:30', 'America/New_York').toISOString(),
+    ).toBe('2027-11-07T05:30:00.000Z');
+    expect(
+      parseSiteDateTime('2027-10-31 01:30', 'Europe/London').toISOString(),
+    ).toBe('2027-10-31T00:30:00.000Z');
   });
 
   it('parses human-readable durations', () => {

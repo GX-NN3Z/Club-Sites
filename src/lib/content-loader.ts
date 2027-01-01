@@ -52,6 +52,17 @@ type InternalLoaderContext = LoaderContext & {
 
 type PendingEntry = {
   id: string;
+  /** Raw frontmatter plus path-derived identity, before `parseData`. */
+  rawData: Record<string, unknown>;
+  body?: string;
+  filePath: string;
+  absolutePath: string;
+  extension: string;
+  digest: string;
+};
+
+type RenderedEntry = {
+  id: string;
   data: Record<string, unknown>;
   body?: string;
   filePath: string;
@@ -229,9 +240,10 @@ export function clubContentLoader(): Loader {
       >();
 
       /**
-       * Parse every discovered file into pending store entries and examples.
-       * Nothing is written to the store yet, so a duplicate ID or a validation
-       * error cannot leave a half-updated collection behind.
+       * Parse every discovered file's raw frontmatter and body into pending
+       * entries and examples. No schema validation, rendering or store write
+       * happens here: the model preflight runs first so author errors surface
+       * as file/field diagnostics instead of Astro's generic schema errors.
        */
       async function prepare(): Promise<PreparedContent> {
         const files = await discoverFiles(rootDir);
@@ -251,6 +263,21 @@ export function clubContentLoader(): Loader {
             example: file.isExample,
           });
 
+          // The store id is the source-relative path without extension. Both
+          // published entries and `_examples` participate in the same check so
+          // two files that would resolve to the same path (e.g. index.md and
+          // index.mdx under _examples) fail before any store write.
+          const id = toPosix(
+            path.relative(srcDir, file.absolute).replace(/\.[^.]+$/, ''),
+          );
+          const previous = seenIds.get(id);
+          if (previous) {
+            throw new Error(
+              `重复的内容 id "${id}"：${previous} 与 ${file.relative}；同一路径只能有一个文件（不同扩展名也算重复）`,
+            );
+          }
+          seenIds.set(id, file.relative);
+
           if (file.isExample) {
             examples.push({
               kind: identity?.kind ?? 'entry',
@@ -269,57 +296,17 @@ export function clubContentLoader(): Loader {
             );
           }
 
-          const id = toPosix(
-            path.relative(srcDir, file.absolute).replace(/\.[^.]+$/, ''),
-          );
-          const previous = seenIds.get(id);
-          if (previous) {
-            throw new Error(
-              `重复的内容 id "${id}"：${previous} 与 ${file.relative}；同一路径只能有一个文件（不同扩展名也算重复）`,
-            );
-          }
-          seenIds.set(id, file.relative);
           const digest = context.generateDigest(contents);
-
-          // parseData validates the final union (entry or site page). Because
-          // identity fields were injected above, the collection schema can be
-          // strict and `getCollection` gets a typed union instead of `any`.
-          const parsed = await context.parseData({
-            id,
-            data: identity.data,
-            filePath: file.absolute,
-          });
 
           const next: PendingEntry = {
             id,
-            data: parsed,
+            rawData: identity.data,
             body: info.body,
             filePath: file.relative,
+            absolutePath: file.absolute,
+            extension,
             digest,
           };
-
-          const hasDeferredRender = 'contentModuleTypes' in entryType;
-          if (entryType.getRenderFunction && !hasDeferredRender) {
-            let render = renderFunctions.get(entryType);
-            if (!render) {
-              render = await entryType.getRenderFunction(context.config);
-              renderFunctions.set(entryType, render);
-            }
-            const rendered = await render(
-              {
-                id,
-                data: parsed,
-                body: info.body,
-                filePath: file.absolute,
-                digest,
-              },
-              { collection: context.collectionMetadata },
-            );
-            next.rendered = rendered;
-            next.assetImports = rendered.metadata?.imagePaths;
-          } else if (hasDeferredRender) {
-            next.deferredRender = true;
-          }
 
           pending.push(next);
         }
@@ -330,7 +317,7 @@ export function clubContentLoader(): Loader {
       async function validatePrepared(prepared: PreparedContent): Promise<void> {
         const contents: RawContent[] = prepared.pending.map((entry) => ({
           kind: SITE_PAGE_PATH.test(entry.filePath) ? 'site-page' : 'entry',
-          data: entry.data,
+          data: entry.rawData,
           filePath: entry.filePath,
           body: entry.body,
         }));
@@ -348,9 +335,70 @@ export function clubContentLoader(): Loader {
         }
       }
 
-      function commit(prepared: PreparedContent): void {
-        const untouched = new Set(context.store.keys());
+      /**
+       * Run Astro's collection schema + render over the preflight-approved
+       * entries. This happens after `validatePrepared` and before `commit`, so
+       * a parseData/render failure never leaves a half-updated store.
+       */
+      async function materialize(
+        prepared: PreparedContent,
+      ): Promise<RenderedEntry[]> {
+        const renderedEntries: RenderedEntry[] = [];
         for (const entry of prepared.pending) {
+          let parsed: Record<string, unknown>;
+          try {
+            parsed = await context.parseData({
+              id: entry.id,
+              data: entry.rawData,
+              filePath: entry.absolutePath,
+            });
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            throw new Error(
+              `${entry.filePath}: 内容 schema 校验失败（已定位到文件）：${message}`,
+            );
+          }
+
+          const next: RenderedEntry = {
+            id: entry.id,
+            data: parsed,
+            body: entry.body,
+            filePath: entry.filePath,
+            digest: entry.digest,
+          };
+
+          const entryType = getEntryType(context, entry.extension);
+          const hasDeferredRender = 'contentModuleTypes' in entryType;
+          if (entryType.getRenderFunction && !hasDeferredRender) {
+            let render = renderFunctions.get(entryType);
+            if (!render) {
+              render = await entryType.getRenderFunction(context.config);
+              renderFunctions.set(entryType, render);
+            }
+            const rendered = await render(
+              {
+                id: entry.id,
+                data: parsed,
+                body: entry.body,
+                filePath: entry.absolutePath,
+                digest: entry.digest,
+              },
+              { collection: context.collectionMetadata },
+            );
+            next.rendered = rendered;
+            next.assetImports = rendered.metadata?.imagePaths;
+          } else if (hasDeferredRender) {
+            next.deferredRender = true;
+          }
+
+          renderedEntries.push(next);
+        }
+        return renderedEntries;
+      }
+
+      function commit(prepared: RenderedEntry[]): void {
+        const untouched = new Set(context.store.keys());
+        for (const entry of prepared) {
           untouched.delete(entry.id);
           const value = {
             id: entry.id,
@@ -372,7 +420,8 @@ export function clubContentLoader(): Loader {
       async function reload(): Promise<void> {
         const prepared = await prepare();
         await validatePrepared(prepared);
-        commit(prepared);
+        const rendered = await materialize(prepared);
+        commit(rendered);
       }
 
       await reload();

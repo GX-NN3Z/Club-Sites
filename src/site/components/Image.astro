@@ -18,7 +18,6 @@ const local = !image.external && typeof image.src !== 'string';
       height={image.height}
       loading="lazy"
       decoding="async"
-      data-external={image.external ? 'true' : 'false'}
     />
   )}
   {caption && <figcaption>{caption}</figcaption>}

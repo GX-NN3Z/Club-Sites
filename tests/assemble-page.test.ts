@@ -70,6 +70,13 @@ const aboutRoute: RouteSpec = {
   template: 'about',
   pathSegments: ['about'],
 };
+const clubAboutRoute: RouteSpec = {
+  kind: 'club',
+  club: 'robotics',
+  page: 'about',
+  template: 'club_about',
+  pathSegments: ['robotics', 'about'],
+};
 const activityListRoute: RouteSpec = {
   kind: 'type-list',
   club: 'robotics',
@@ -198,6 +205,108 @@ describe('assemblePage', () => {
     expect(context.seo.description).toBe('活动介绍');
     expect(context.data.meta.intro).toBe('活动介绍');
     expect(context.data.meta.listIntro).toBe('列表说明');
+  });
+
+  it('maps site page summary into the SEO description', async () => {
+    const input = makeSiteInput();
+    for (const content of input.contents) content.contentEntry = {};
+    const indexPage = input.contents.find((content) =>
+      content.filePath.endsWith('content/pages/index.mdx'),
+    );
+    const aboutPage = input.contents.find((content) =>
+      content.filePath.endsWith('content/pages/about.mdx'),
+    );
+    if (!indexPage || !aboutPage) throw new Error('fixture pages missing');
+    indexPage.data.summary = '首页摘要';
+    aboutPage.data.summary = '关于摘要';
+    const model = analyzeSite(input).model;
+
+    const indexContext = await assemblePage(model, siteIndex, deps());
+    expect(indexContext.seo.description).toBe('首页摘要');
+
+    const aboutContext = await assemblePage(model, aboutRoute, deps());
+    expect(aboutContext.seo.description).toBe('关于摘要');
+  });
+
+  it('maps entry summary into the SEO description and keeps seo overrides', async () => {
+    const input = makeSiteInput();
+    for (const content of input.contents) content.contentEntry = {};
+    Object.assign(input.contents[0].data, { summary: '活动摘要' });
+    const model = analyzeSite(input).model;
+    const context = await assemblePage(model, entryRoute, deps());
+    expect(context.seo.description).toBe('活动摘要');
+
+    const seoInput = makeSiteInput();
+    for (const content of seoInput.contents) content.contentEntry = {};
+    Object.assign(seoInput.contents[0].data, {
+      summary: '活动摘要',
+      seo: { description: '活动 SEO 描述' },
+    });
+    const seoContext = await assemblePage(analyzeSite(seoInput).model, entryRoute, deps());
+    expect(seoContext.seo.description).toBe('活动 SEO 描述');
+  });
+
+  it('omits empty type-list items from club nav while keeping other nav items', async () => {
+    const input = makeSiteInput();
+    (input.clubMetaRaw.robotics as Record<string, unknown>).nav = [
+      { label: '首页', to: { to: 'club-index' } },
+      { label: '活动', to: { to: 'type-list', type: 'activity' } },
+      { label: '工作坊', to: { to: 'type-list', type: 'workshop' } },
+      { label: '关于', to: { to: 'club-about' } },
+    ];
+    for (const content of input.contents) content.contentEntry = {};
+    const model = analyzeSite(input).model;
+
+    const context = await assemblePage(model, entryRoute, deps());
+    if (context.kind !== 'entry') throw new Error('wrong context');
+    expect(context.club.nav).toEqual([
+      { label: '首页', href: '/robotics' },
+      { label: '活动', href: '/robotics/activity' },
+      { label: '关于', href: '/robotics/about' },
+    ]);
+  });
+
+  it('omits empty type-list items from site nav even when they name a club explicitly', async () => {
+    const input = makeSiteInput();
+    (input.siteMetaRaw as Record<string, unknown>).nav = [
+      { label: '首页', to: { to: 'site-index' } },
+      { label: '关于', to: { to: 'site-about' } },
+      { label: '机器人社活动', to: { to: 'type-list', type: 'activity', club: 'robotics' } },
+      { label: '机器人社工作坊', to: { to: 'type-list', type: 'workshop', club: 'robotics' } },
+    ];
+    for (const content of input.contents) content.contentEntry = {};
+    const model = analyzeSite(input).model;
+
+    const context = await assemblePage(model, siteIndex, deps());
+    if (context.kind !== 'site' || context.page !== 'index') throw new Error('wrong context');
+    expect(context.site.nav).toEqual([
+      { label: '首页', href: '/' },
+      { label: '关于', href: '/about' },
+      { label: '机器人社活动', href: '/robotics/activity' },
+    ]);
+  });
+
+  it('keeps SEO titles distinct across site, club, list and entry pages', async () => {
+    const model = makeModel();
+
+    const siteIndexContext = await assemblePage(model, siteIndex, deps());
+    expect(siteIndexContext.seo.title).toBe('首页 · 社团展示站');
+
+    const siteAboutContext = await assemblePage(model, aboutRoute, deps());
+    expect(siteAboutContext.seo.title).toBe('关于 · 社团展示站');
+
+    const clubIndexContext = await assemblePage(model, clubIndex, deps());
+    expect(clubIndexContext.seo.title).toBe('机器人社 · 社团展示站');
+
+    const clubAboutContext = await assemblePage(model, clubAboutRoute, deps());
+    expect(clubAboutContext.seo.title).toBe('关于 机器人社 · 社团展示站');
+    expect(clubAboutContext.seo.description).toBe('简介');
+
+    const listContext = await assemblePage(model, activityListRoute, deps());
+    expect(listContext.seo.title).toBe('机器人社活动 · 社团展示站');
+
+    const entryContext = await assemblePage(model, entryRoute, deps());
+    expect(entryContext.seo.title).toBe('开放日 · 社团展示站');
   });
 
   it('resolves entry attachments and external videos into page media', async () => {

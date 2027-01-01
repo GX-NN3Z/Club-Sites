@@ -4,4 +4,4 @@ import type { ResolvedBadgeProps } from '../../../schemas/component-props';
 type Props = ResolvedBadgeProps;
 const { text, variant = 'default' } = Astro.props;
 ---
-<span class={`badge badge-${variant} badge-robotics`} data-badge="robotics">{text} · 机器人社</span>
+<span class={`badge badge-${variant} badge-robotics`}>{text}</span>

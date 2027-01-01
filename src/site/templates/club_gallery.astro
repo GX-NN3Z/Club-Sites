@@ -8,16 +8,16 @@ const { site, seo, theme, club, entry, media, components } = Astro.props;
 const { Hero, Gallery, Badge } = components;
 ---
 <ClubLayout site={site} club={club} seo={seo} theme={theme} components={components}>
-  <article data-template="site">
+  <article>
     <Hero title={entry.title} subtitle={entry.summary} cover={entry.cover ?? club.defaultCover} />
     {entry.tags && entry.tags.length > 0 && (
-      <p class="tags" data-field="tags">
+      <p class="tags">
         {entry.tags.map((tag) => <Badge text={tag} />)}
       </p>
     )}
     <Gallery images={entry.images} />
     {media.videos.length > 0 && (
-      <section data-field="videos">
+      <section>
         <h2>视频</h2>
         <ul>
           {media.videos.map((video) => (
@@ -30,7 +30,7 @@ const { Hero, Gallery, Badge } = components;
       </section>
     )}
     {media.attachments.length > 0 && (
-      <section data-field="attachments">
+      <section>
         <h2>附件</h2>
         <ul>
           {media.attachments.map((file) => (

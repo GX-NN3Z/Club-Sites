@@ -43,12 +43,32 @@ describe('meta resolution', () => {
     const resolved = resolveSeo({
       site,
       club,
-      page: { description: '页面描述', seo: { noindex: true } },
+      page: { summary: '页面描述', seo: { noindex: true } },
     });
     expect(resolved.description).toBe('页面描述');
     expect(resolved.noindex).toBe(true);
     expect(resolveSeo({ site, club }).description).toBe('社团简介');
     expect(resolveSeo({ site }).description).toBe('站点描述');
+  });
+
+  it('prefers seo.description over the page summary and falls back through seo layers', () => {
+    expect(
+      resolveSeo({
+        site,
+        club,
+        page: { summary: '页面摘要', seo: { description: '页面 SEO 描述' } },
+      }).description,
+    ).toBe('页面 SEO 描述');
+
+    expect(resolveSeo({ site, club, page: { summary: '页面摘要' } }).description).toBe(
+      '页面摘要',
+    );
+
+    const clubWithSeo: ClubMeta = { ...club, seo: { description: '社团 SEO 描述' } };
+    expect(resolveSeo({ site, club: clubWithSeo }).description).toBe('社团 SEO 描述');
+
+    const siteWithSeo: SiteMeta = { ...site, seo: { description: '站点 SEO 描述' } };
+    expect(resolveSeo({ site: siteWithSeo }).description).toBe('站点 SEO 描述');
   });
 
   it('resolves og:image from the layer that supplied it', () => {

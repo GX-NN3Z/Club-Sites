@@ -4,7 +4,7 @@ import type { ResolvedTabsProps } from '../../schemas/component-props';
 type Props = ResolvedTabsProps;
 const { tabs } = Astro.props;
 ---
-<div class="tabs" data-tabs="site">
+<div class="tabs">
   {tabs.map((tab, index) => (
     <details open={index === 0}>
       <summary>{tab.label}</summary>

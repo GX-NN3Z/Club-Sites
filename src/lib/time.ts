@@ -3,7 +3,13 @@ const LOCAL_DATE_TIME =
 const OFFSET_DATE_TIME =
   /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?([zZ]|[+-]\d{2}:\d{2})$/;
 
-function timeZoneOffsetMinutes(date: Date, timeZone: string): number {
+/**
+ * Offset of `date` in the given timezone, in seconds. Intl formats instants at
+ * whole-second precision, so truncate the instant first; otherwise fractional
+ * seconds leak into the offset and shift the resulting local time.
+ */
+function timeZoneOffsetSeconds(date: Date, timeZone: string): number {
+  const wholeSecond = new Date(Math.floor(date.getTime() / 1000) * 1000);
   const formatter = new Intl.DateTimeFormat('en-US', {
     timeZone,
     year: 'numeric',
@@ -16,7 +22,7 @@ function timeZoneOffsetMinutes(date: Date, timeZone: string): number {
   });
   const parts = Object.fromEntries(
     formatter
-      .formatToParts(date)
+      .formatToParts(wholeSecond)
       .filter((part) => part.type !== 'literal')
       .map((part) => [part.type, part.value]),
   );
@@ -28,7 +34,7 @@ function timeZoneOffsetMinutes(date: Date, timeZone: string): number {
     Number(parts.minute),
     Number(parts.second),
   );
-  return (asUtc - date.getTime()) / 60000;
+  return (asUtc - wholeSecond.getTime()) / 1000;
 }
 
 function fractionToMilliseconds(fraction: string | undefined): number {
@@ -77,17 +83,40 @@ function utcFromComponents(
  * Interpret a wall-clock timestamp in a timezone. The initial guess uses the
  * offset at the UTC-equivalent instant, then re-resolves the offset at the
  * resulting instant so DST transitions get the correct local offset.
+ *
+ * The wall-clock time is then matched against every plausible offset around
+ * the instant (both sides of a nearby DST transition). A fall-back time that
+ * exists twice resolves to the earlier instant; a spring-forward gap time has
+ * no matching instant and is rejected instead of being silently shifted.
  */
-function zonedTimeToUtc(localAsUtc: number, timeZone: string): Date {
-  let offset = timeZoneOffsetMinutes(new Date(localAsUtc), timeZone);
-  let candidate = new Date(localAsUtc - offset * 60000);
+function zonedTimeToUtc(localAsUtc: number, timeZone: string, value: string): Date {
+  let offset = timeZoneOffsetSeconds(new Date(localAsUtc), timeZone);
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    const nextOffset = timeZoneOffsetMinutes(candidate, timeZone);
+    const candidate = new Date(localAsUtc - offset * 1000);
+    const nextOffset = timeZoneOffsetSeconds(candidate, timeZone);
     if (nextOffset === offset) break;
     offset = nextOffset;
-    candidate = new Date(localAsUtc - offset * 60000);
   }
-  return candidate;
+
+  const offsets = new Set<number>([offset]);
+  for (const shiftHours of [-48, -24, 24, 48]) {
+    offsets.add(
+      timeZoneOffsetSeconds(new Date(localAsUtc + shiftHours * 3600000), timeZone),
+    );
+  }
+
+  let earliest: Date | undefined;
+  for (const candidateOffset of offsets) {
+    const instant = new Date(localAsUtc - candidateOffset * 1000);
+    if (timeZoneOffsetSeconds(instant, timeZone) !== candidateOffset) continue;
+    if (!earliest || instant.getTime() < earliest.getTime()) earliest = instant;
+  }
+  if (!earliest) {
+    throw new Error(
+      `无法解析时间 "${value}"：该本地时间在时区 ${timeZone} 的 DST 跳变中不存在`,
+    );
+  }
+  return earliest;
 }
 
 /**
@@ -144,7 +173,7 @@ export function parseSiteDateTime(value: string, timeZone: string): Date {
     Number(second),
     fractionToMilliseconds(fraction),
   );
-  return zonedTimeToUtc(local.getTime(), timeZone);
+  return zonedTimeToUtc(local.getTime(), timeZone, value);
 }
 
 export function formatSiteDateTime(

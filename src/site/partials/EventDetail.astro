@@ -18,8 +18,6 @@ interface Props {
   components: BoundComponents;
   content?: MdxContent;
   actions?: ComponentContentContracts['Hero']['actions'];
-  marker: 'site' | 'robotics';
-  overrideText?: string;
 }
 
 const {
@@ -30,36 +28,33 @@ const {
   components,
   content: Content,
   actions = [],
-  marker,
-  overrideText,
 } = Astro.props;
 const { Hero, Timeline, Gallery, Badge } = components;
 const cover = entry.cover ?? club.defaultCover;
 const milestones = 'milestones' in entry ? entry.milestones : undefined;
 ---
-<article data-template={marker}>
+<article>
   <Hero title={entry.title} subtitle={entry.summary} cover={cover} actions={actions} />
-  {overrideText && <p data-template-override={marker}>{overrideText}</p>}
   {entry.tags && entry.tags.length > 0 && (
-    <p class="tags" data-field="tags">
+    <p class="tags">
       {entry.tags.map((tag) => <Badge text={tag} />)}
     </p>
   )}
-  <p data-field="time">{formatSiteDateTime(entry.startAt, site.timezone)}</p>
-  {entry.duration && <p data-field="duration">时长：{entry.duration}</p>}
-  {entry.location && <p data-field="location">{entry.location}</p>}
+  <p>{formatSiteDateTime(entry.startAt, site.timezone)}</p>
+  {entry.duration && <p>时长：{entry.duration}</p>}
+  {entry.location && <p>{entry.location}</p>}
   {entry.online !== undefined && (
-    <p data-field="online">{entry.online ? '线上活动' : '线下活动'}</p>
+    <p>{entry.online ? '线上活动' : '线下活动'}</p>
   )}
   {entry.mapLink && (
-    <p data-field="map-link">
+    <p>
       <a href={entry.mapLink} rel="noreferrer">查看地图</a>
     </p>
   )}
   {entry.hosts && entry.hosts.length > 0 && <p>主办：{entry.hosts.join('、')}</p>}
   {entry.mentors && entry.mentors.length > 0 && <p>导师：{entry.mentors.join('、')}</p>}
   {entry.participants && entry.participants.length > 0 && (
-    <p data-field="participants">参与：{entry.participants.join('、')}</p>
+    <p>参与：{entry.participants.join('、')}</p>
   )}
   {milestones && milestones.length > 0 && (
     <section>
@@ -74,7 +69,7 @@ const milestones = 'milestones' in entry ? entry.milestones : undefined;
     </section>
   )}
   {media.videos.length > 0 && (
-    <section data-field="videos">
+    <section>
       <h2>视频</h2>
       <ul>
         {media.videos.map((video) => (
@@ -87,7 +82,7 @@ const milestones = 'milestones' in entry ? entry.milestones : undefined;
     </section>
   )}
   {media.attachments.length > 0 && (
-    <section data-field="attachments">
+    <section>
       <h2>附件</h2>
       <ul>
         {media.attachments.map((file) => (

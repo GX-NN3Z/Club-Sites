@@ -8,15 +8,15 @@ const { site, seo, theme, club, entry, content, media, components } = Astro.prop
 const actions = [{ label: '返回活动列表', to: { to: 'type-list' as const, type: 'activity' as const } }];
 ---
 <ClubLayout site={site} club={club} seo={seo} theme={theme} components={components}>
-  <EventDetail
-    entry={entry}
-    media={media}
-    site={site}
-    club={club}
-    components={components}
-    content={content}
-    actions={actions}
-    marker="robotics"
-    overrideText="机器人社活动模板（社团覆盖）"
-  />
+  <div class="activity-template activity-template--robotics">
+    <EventDetail
+      entry={entry}
+      media={media}
+      site={site}
+      club={club}
+      components={components}
+      content={content}
+      actions={actions}
+    />
+  </div>
 </ClubLayout>

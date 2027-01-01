@@ -46,7 +46,7 @@ const cssVars = [
     <meta name="twitter:card" content={ogImage ? 'summary_large_image' : 'summary'} />
   </head>
   <body>
-    <header class="site-header" data-layout="base">
+    <header class="site-header">
       <a class="site-brand" href={site.homeHref}>{site.name}</a>
       <nav aria-label="站点导航">
         {nav.map((item) => <a href={item.href}>{item.label}</a>)}
@@ -77,12 +77,23 @@ const cssVars = [
   .hero { display: grid; gap: 1rem; padding: 1rem 0 2rem; }
   .hero-copy h1 { margin: 0 0 0.5rem; }
   .hero-actions { display: flex; gap: 1rem; }
+  .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1rem; margin: 1rem 0; }
   .card { border: 1px solid color-mix(in srgb, var(--color-muted) 30%, transparent); border-radius: 0.75rem; background: var(--color-surface); overflow: hidden; }
   .card-body { padding: 0.75rem 1rem; }
   .card-meta { color: var(--color-muted); font-size: 0.75rem; margin: 0; }
   .badge { display: inline-block; padding: 0.15rem 0.55rem; border-radius: 999px; background: color-mix(in srgb, var(--color-primary) 15%, transparent); font-size: 0.8rem; }
   .badge-accent { background: color-mix(in srgb, var(--color-accent) 25%, transparent); }
   .badge-success { background: #dcfce7; color: #166534; }
+  .badge-robotics { background: color-mix(in srgb, var(--color-accent) 30%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 45%, transparent); }
+  .tags { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.75rem 0; }
+  .prose { max-width: 72ch; }
+  .prose > :first-child { margin-top: 0; }
+  .prose h2 { margin: 1.5rem 0 0.5rem; }
+  .prose p { margin: 0.75rem 0; }
+  .prose ul, .prose ol { padding-left: 1.25rem; }
+  .prose img { max-width: 100%; height: auto; }
+  .prose pre { overflow-x: auto; }
+  .activity-template--robotics { display: block; border-left: 3px solid var(--color-accent); padding-left: 1rem; }
   .gallery { display: grid; grid-template-columns: repeat(var(--gallery-columns, 3), minmax(0, 1fr)); gap: 0.75rem; }
   .image-figure { margin: 0; }
   .image-figure img { width: 100%; height: auto; border-radius: 0.5rem; display: block; }
