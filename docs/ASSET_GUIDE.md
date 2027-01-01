@@ -11,13 +11,14 @@
 - **没有跨层回退**。裸名只查条目私有；共享必须写前缀。
 - 图库图片也在条目私有层：`assets/entries/{gallery-id}/`。
 - 同一逻辑名只在同一层内查找；不要靠“就近命中”猜路径。
-- 条目 id 在社团内唯一（跨 type 同名会报 `ENTRY_ID_COLLISION`），所以 `assets/entries/{id}/` 归该社团的唯一 id 所有；目录名使用 id（保留大小写，可叫 `sitemap.xml`/`robots.txt` 等，条目名不受保留字限制），不使用 slug。社团目录名（club slug）不能是 `about`、`sitemap.xml`、`robots.txt`（`index` 允许），type URL 段不能是 `about`、`index`、`sitemap.xml`、`robots.txt`。
+- 条目 id 在社团内唯一（跨 type 同名会报 `ENTRY_ID_COLLISION`），所以 `assets/entries/{id}/` 归该社团的唯一 id 所有；目录名使用 id（保留大小写，可叫 `sitemap.xml`/`robots.txt`/`404`/`index.html`/`404.html` 等，条目名不受保留字限制），不使用 slug。社团目录名（club slug）不能是 `about`、`404`、`index.html`、`404.html`、`sitemap.xml`、`robots.txt`（`index` 允许），type URL 段不能是 `about`、`index`、`404`、`index.html`、`404.html`、`sitemap.xml`、`robots.txt`。
+- 站点共享层当前预置 `site/content/assets/brand/`（`icon.svg`、`og.png`）与 `shared/`（`site-cover.png`）；两个站点页的 `cover` 都引用 `site:shared/site-cover.png`，因此该图片有 2 个内容引用方、不触发 `SHARED_UNUSED`/`SHARED_SINGLE_REF` 警告（`cover` 只校验，不渲染）。
 
 ## 结构资源（按约定名）
 
 - 社团固定图：`logo.*`、`banner.*`、`default-cover.*` —— 基名精确、只匹配单扩展名（大小写不敏感）；`logo.old.png` 是普通共享资源，不是结构资源。
 - 社团成员头像：`members/{id}.*` —— `members/` 前缀大小写敏感（`Members/alice.png` 不算结构资源）；扩展名取最后一个点之后的部分；`id` 与文件名精确匹配。`members/foo.bar.png` 不会绑定成员 `foo`；成员 `a.b` 对应 `members/a.b.png`。`meta.members[].avatar` 缺省时自动绑定，显式 `avatar` 优先。
-- 站点：`brand/*` —— `brand/` 前缀大小写不敏感，`brand/` 下所有文件都按结构资源校验；`brand/icon.*`（单扩展名精确匹配）自动作为 favicon，`brand/icon.old.png` 不作为 favicon。
+- 站点：`brand/*` —— `brand/` 前缀大小写不敏感，`brand/` 下所有文件都按结构资源校验；`brand/icon.*`（单扩展名精确匹配）自动作为 favicon，`brand/icon.old.png` 不作为 favicon；`brand/og.png` 是默认 `seo.ogImage` 的 1200×630 栅格 PNG。
 - 这些资源由布局/元信息消费，不参与“共享层至少两个内容引用方”的内容计数。
 - 结构资源也检查图片格式（扩展名白名单、全小写或全大写）、大小上限（`MAX_IMAGE_BYTES`）和同名歧义：固定名（`logo.*`/`banner.*`/`default-cover.*`）与站点 `brand/` 按大小写不敏感的 stem 分组（`logo.png` 与 `Logo.png`、`brand/icon.png` 与 `Brand/icon.svg` 冲突）；`members/` 因成员 id 大小写敏感而按大小写敏感的 stem 分组（`members/Foo.png` 与 `members/foo.png` 不冲突，`members/Foo.png` 与 `members/Foo.PNG` 冲突）。冲突均报 `STRUCTURAL_AMBIGUOUS`。
 - `cover` 不是固定文件名；条目/站点页 `cover` 是显式 `ImageRef`。默认封面使用社团共享层 `clubs/{club}/content/assets/shared/default-cover.*`，alt 来自 `club-meta.defaultCoverAlt`。
@@ -28,6 +29,7 @@
 - 共享层非结构图片如果只被 meta 引用，按 0 个内容引用方处理，会产生 `SHARED_UNUSED` 警告（meta 引用不会让它变成“已使用”）。
 - 条目 frontmatter、站点页 frontmatter 的 `seo.ogImage` 会计入内容引用方。
 - `seo.ogImage` 按 site → club → entry/page 继承，输出为绝对 `og:image`。
+- site meta 默认 `seo.ogImage` 指向 `site:brand/og.png`（1200×630 PNG）；favicon 仍来自 `brand/icon.*`。
 
 ## 外链图片
 
@@ -35,14 +37,20 @@
 - 仅 https；`http://` 报错。
 - `site/content/meta.yaml` 的 `externalImageHosts` 可限制 host；为空表示任意 https。
 - 外链不参与归属与共享计数；`alt` 必填；不进行本地存在性/格式/大小校验。
-- 本地图走 Astro 图片优化；外链图用普通 `<img>`。
+- 本地非 SVG 图走 Astro 图片优化；本地 SVG 以 `<img>` 直通原图 URL；外链图用普通 `<img>`。
 - 外链图片可给可选 `width`/`height`；正文 `<Image width={...} height={...} />` 也支持这两个字段。
 - `seo.ogImage` 使用同一 `ImageRef` 规则，输出为页面的 `og:image`。
+
+## 图片输出与 `_astro`
+
+- 本地非 SVG 图片走 Astro 图片优化；本地 SVG 以原图 URL 直出 `<img>`（保留可选 `width`/`height`），不经优化管线。
+- 图片附件不参与非图片附件的 `?url&no-inline` glob；`resolveFileRef` 回退到图片 metadata 的 `src`，仍生成下载链接。
+- 构建测试断言 `_astro/` 中每个文件都被至少一个 HTML 引用；未被引用的原图副本不再保留。
 
 ## 附件（attachments）
 
 - 附件只能是本地资源：`{ src, label? }`，`src` 使用裸名 / `club:` / `site:`。
-- 附件不要求图片扩展名；构建期经 `?url&no-inline` 输出为 `/_astro/...` 静态文件（带哈希文件名，**不会**内联成 `data:` URL），页面用 `<a href="/_astro/..." download>` 下载。附件不参与图片优化。
+- 附件不要求图片扩展名；非图片附件构建期经 `?url&no-inline` 输出为 `/_astro/...` 静态文件（带哈希文件名，**不会**内联成 `data:` URL）；图片附件回退到图片 metadata 的 `src`；页面用 `<a href="/_astro/..." download>` 下载。附件不参与图片优化。
 - 附件若写在共享层，同样按内容引用计数；不可写 `http(s)://` 外链。
 
 ## 视频（videos）
@@ -53,7 +61,7 @@
 
 ## 站点图标与社交图
 
-- `site/content/assets/brand/icon.*`（单扩展名精确匹配）自动作为 favicon。
+- `site/content/assets/brand/icon.*`（单扩展名精确匹配）自动作为 favicon；默认 `seo.ogImage` 使用 `site:brand/og.png`（1200×630 栅格 PNG）。
 - `site/content/meta.yaml`、社团 `meta.yaml`、条目 frontmatter、站点页 frontmatter 的 `seo.ogImage` 按 site → club → entry/page 继承，输出为绝对 `og:image`。
 
 ## 校验
