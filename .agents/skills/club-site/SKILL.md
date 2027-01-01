@@ -15,7 +15,7 @@ whenToUse: 开始任何 club-site 仓库任务时；不确定权限、分支、P
 - **分支模型**：
   - **内容改动**（`src/clubs/<slug>/content/entries/**`、`src/clubs/<slug>/content/pages/**`、`src/clubs/<slug>/content/assets/entries/**`）使用长期分支 `club/<slug>`，worktree 在 `../club-site-<club>`；PR 到 `main`；合入后执行 `git fetch origin && git merge origin/main` 回社团分支；不 force-push。移除/归档已发布条目（含把私有资源移入 `_archive/`）也走 `club/<slug>`。`club/<slug>` 不用于维护改动。
   - **维护改动**（模板、组件、契约、站点页、共享资源、文档、部署，含社团模板覆盖、社团 `meta.yaml`、新增/移除社团）从 `main` 切短生命周期分支 `maint/<topic>`，worktree 在 `../club-site-maint-<topic>`；PR 到 `main`；合入后删除分支和 worktree；维护分支不需要 merge main 回长期分支。
-- **内容审查与批准**：内容审查者不合并 PR；有 write 权限时其 GitHub Approve 可计入分支保护的 1 个必需批准；无 write 权限或无 GitHub 账号时，其结论由维护者在 PR 记录，维护者正式批准。维护者始终负责任务范围内的技术审查并执行合并。
+- **内容审查与批准**：内容审查者不合并 PR；当前单协作者下分支保护暂不要求批准，加入第二个维护者/审查者后恢复 1 个必需批准；启用必需批准后，有 write 权限者（包括内容审查者）的 GitHub Approve 可计入，无 write 权限或无 GitHub 账号时由维护者在 PR 记录结论并正式批准。维护者始终负责任务范围内的技术审查并执行合并。
 - 内容创作者场景的 AI 只写条目、草稿和条目私有资源；维护者明确委托时，AI 才能按维护者权限改契约/模板/组件/文档。站点页与社团 about 是维护者操作，只有维护者委托的 AI 可做。
 - 删除条目或社团前必须得到用户明确确认。条目先归档到 `_archive/` 并把私有资源一起移走，确认后再物理删除；社团删除整个目录并清理引用。流程见 [manage-clubs-and-entries](../manage-clubs-and-entries/SKILL.md)。
 - 契约、模板、组件、类型、新增/修改 skill 等改动必须同步文档、测试与相关 skills；见“文档与 skills 同步”。
@@ -42,8 +42,8 @@ whenToUse: 开始任何 club-site 仓库任务时；不确定权限、分支、P
 - `src/generated/registry.ts`：生成的模板/组件 registry，不手改。
 - `docs/`：`DESIGN.md`、内容/模板/组件/资源指南、`docs/README.md` 与用户文档。
 - `scripts/`：registry 生成、独立 preflight、Git 钩子与媒体/大小检查。
-- `tests/`：单元测试、契约类型检查、构建测试；`tests/fixtures/site/clubs/` 是演示社团（robotics、photography）测试夹具，`tests/helpers/club-fixtures.ts` 的 `installClubFixtures(root)` 把夹具叠加到临时构建根的 `src/clubs/`；`spec/`：流程规范；`.github/workflows/`：CI/CodeQL 与部署工作流；`.agents/skills/`：本仓库 skills；`AGENTS.md`：根入口。
-- 根配置：`astro.config.ts`、`src/content.config.ts`、`.githooks/`、`.gitallowed`、`package.json`。
+- `tests/`：单元测试、契约类型检查、构建测试；`tests/fixtures/site/clubs/` 是演示社团（robotics、photography）测试夹具，`tests/helpers/club-fixtures.ts` 的 `installClubFixtures(root)` 把夹具叠加到临时构建根的 `src/clubs/`；`spec/`：流程规范；`.github/workflows/`：CI/CodeQL 工作流；`.agents/skills/`：本仓库 skills；`AGENTS.md`：根入口。
+- 根配置：`astro.config.ts`、`wrangler.jsonc`、`src/content.config.ts`、`.githooks/`、`.gitallowed`、`package.json`。
 
 ## Skills 索引
 
@@ -76,24 +76,22 @@ AI 权限（最终约定，优先于 DESIGN §8 的旧“AI 助手”行）：
 
 - **内容改动**走 `club/<slug>` 长期分支与 `../club-site-<club>` worktree（例如 `git worktree add ../club-site-<club> club/<club>`，`<club>` 换为社团 slug）；合入后在该社团分支执行 `git fetch origin && git merge origin/main`，不 force-push。
 - **维护改动**从 `main` 切 `maint/<topic>` 短生命周期分支与 `../club-site-maint-<topic>` worktree；PR 合入后删除分支和 worktree，不需要 merge main 回长期分支。含社团模板覆盖、社团 `meta.yaml`、共享资源、站点页、文档、部署、新增/移除社团。
-- 所有 PR 目标为 `main`。PR 以 **merge commit** 合并；不依赖 squash/rebase 改写历史。`main` 要求至少 **1 个必需批准** 和必需的 CI 检查，管理员不可绕过；只有维护者合并。
+- 所有 PR 目标为 `main`。PR 以 **merge commit** 合并；不依赖 squash/rebase 改写历史。`main` 要求必需 PR 与必需的 CI 检查，分支最新、禁止强推/删除、管理员不可绕过；当前单协作者下必需批准暂为 0，加入第二个维护者/审查者后恢复至少 **1 个必需批准**；只有维护者合并。
 - **分支必须保持最新**：分支保护包含“要求分支最新 + 推送新提交后过期批准失效”。`club/<slug>` 上的 PR 合并前若落后 `main`，先在该社团分支执行 `git fetch origin && git merge origin/main` 并推送（不 force-push），再等待 CI 与批准；`maint/<topic>` 上的 PR 同理从 `main` 同步后重跑 CI/等待批准。推送新提交会使过期批准失效，需重新获得批准；内容有实质变化时重新请内容审查者确认，维护者不要用旧结论合并。内容 PR 的合并仍由维护者执行。
 - **内容 PR**：按改动文件判断，**不等同于分支类型**。改动已发布条目/页面（`src/clubs/*/content/entries/**`、`src/clubs/*/content/pages/**`、`src/site/content/pages/**`）或社团 `meta.yaml` 的 PR 是内容 PR（新增/移除社团会新增/删除社团 meta 与内容，也按内容 PR）；内容审查者只审事实/文风，维护者做技术审查并合并。站点页改动虽然走 `maint` 分支，仍是内容 PR；归档/删除已发布条目即使同时新增 `_archive/` 文件，也仍是内容 PR（它改动了已发布条目/资源）。仅整理 `_drafts/`、`_archive/`、`_examples/` 且不改动已发布内容的 PR 才按维护 PR 处理；`_archive/` 目录本身不参与构建。
-- **内容审查者的批准**：内容审查者不合并 PR；有 write 权限时其 GitHub Approve 可计入分支保护的 1 个必需批准；无 write 权限或无 GitHub 账号时，其结论由维护者在 PR 中记录，维护者正式批准。维护者始终负责任务范围内的技术审查。
+- **内容审查者的批准**：内容审查者不合并 PR；启用必需批准后，有 write 权限时其 GitHub Approve 可计入 1 个必需批准；无 write 权限或无 GitHub 账号时，其结论由维护者在 PR 中记录，维护者正式批准。维护者始终负责任务范围内的技术审查。
 - **PR 记录**：PR 描述/模板记录**内容审查者与内容审查结论**；维护者技术审查通过 GitHub Review/批准与合并记录。审查者无 GitHub 账号时由维护者代记。一个 PR 同时改内容与代码时，内容部分走事实/文风审查，技术部分由维护者审查。
 - **不能由 AI 完成**：合并 PR、直推 `main`、绕过分支保护/必需 CI、代替内容审查者做人工结论。
 
 ## 部署与预览
 
-以下为最终部署约定；具体工作流文件、仓库变量与 Cloudflare 配置由维护者在 `.github/workflows/` 和仓库设置中维护，以实际配置为准。
+以下为当前部署约定；Cloudflare Workers Builds 的连接、构建环境、Worker、Access 与 GitHub 分支保护由维护者在外部设置中维护，以实际配置为准。
 
-- 平台：Cloudflare Pages；GitHub Actions 使用 `cloudflare/wrangler-action@v4`。
-- 生产：push 到 `main` 自动部署；生产 job 先运行 `pnpm test` 与 `pnpm build`。
-- 预览：所有同仓库 PR 生成预览；fork PR 与 Dependabot PR 跳过。预览 job 运行 `pnpm build`。
-- 生产与预览构建使用 `vars.SITE_URL`；部署工作流在构建前检查 `SITE_URL` 非空，未设置时部署失败。本地/开发构建未设置 `SITE_URL` 时仍回退 `https://example.com`；不要把 `example.com` 当生产地址。
-- 预览链接由工作流更新在 PR 的**同一条评论**中，不重复发帖。
-- 预览置于 Cloudflare Access 后：维护者使用 Cloudflare 账号，审查者/PR 提交者使用邮箱 OTP；访问白名单由维护者手动维护。
-- 不要把凭据、token、CF Access 白名单或部署密钥写进仓库文件、技能或 PR；由维护者配置。
+- 平台：Cloudflare Workers（Static Assets）+ Cloudflare Workers Builds（GitHub App 集成）。Wrangler 配置在仓库根目录 `wrangler.jsonc`，Worker 名 `club-sites`。GitHub Actions 只运行 CI 与 CodeQL；没有 Deploy 工作流，也不在 GitHub 保存 Cloudflare token。
+- 生产：push 到 `main` 触发 Cloudflare 构建，运行 `pnpm run build` 后执行 `npx wrangler deploy`。构建环境变量 `SITE_URL` 在 Cloudflare 中设置为生产地址（当前为 `https://club-sites.n2567347413.workers.dev`）；本地/CI 未设置时回退 `https://example.com`。生产构建不单独运行 `pnpm test`，测试由合并前的必需 CI 检查 `Verify site` 负责。
+- 预览：push 到非 `main` 仓库分支触发 Cloudflare Preview 构建，运行 `pnpm run build` 后执行 `npx wrangler preview`；Cloudflare GitHub App 在 PR 上评论 Preview URL。fork PR 不触发本仓库的 Workers Builds；仓库内分支（包括 Dependabot 分支）会触发预览。
+- 预览由 Cloudflare Access 保护（Worker 的 `preview_worker` 目标）；当前只允许当前 Cloudflare 账号成员，邮箱 OTP 白名单待维护者配置。
+- Cloudflare Workers Builds 的构建命令、`SITE_URL`、Worker、Access 与 `main` 分支保护由维护者维护；不要把凭据、token、Access 白名单或部署密钥写进仓库文件、技能或 PR。
 
 ## 校验与质量门槛
 

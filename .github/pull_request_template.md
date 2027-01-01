@@ -3,7 +3,7 @@
 - 所有改动都通过 PR 提交，请勿直接推送到 `main`。
 - 内容改动使用 `club/<slug>` 分支，维护改动使用 `maint/<topic>` 分支；分支与 worktree 约定见 `docs/README.md`。
 - 内容 PR 需要内容审查者审查；维护 PR（模板、组件、契约、文档、部署等）由维护者审查。
-- 维护者合并后，Deploy 工作流会自动部署到生产；预览链接由工作流自动评论到本 PR，无需手动填写。
+- 维护者合并后，Cloudflare Workers Builds 会自动部署到生产；仓库内分支的 PR 预览由 Cloudflare GitHub App 自动评论到本 PR，预览受 Cloudflare Access 保护，无需手动填写。
 
 ## 改动信息
 
