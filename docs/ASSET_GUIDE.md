@@ -13,6 +13,7 @@
 - 同一逻辑名只在同一层内查找；不要靠“就近命中”猜路径。
 - 条目 id 在社团内唯一（跨 type 同名会报 `ENTRY_ID_COLLISION`），所以 `assets/entries/{id}/` 归该社团的唯一 id 所有；目录名使用 id（保留大小写，可叫 `sitemap.xml`/`robots.txt`/`404`/`index.html`/`404.html` 等，条目名不受保留字限制），不使用 slug。社团目录名（club slug）不能是 `about`、`404`、`index.html`、`404.html`、`sitemap.xml`、`robots.txt`（`index` 允许），type URL 段不能是 `about`、`index`、`404`、`index.html`、`404.html`、`sitemap.xml`、`robots.txt`。
 - 站点共享层当前预置 `site/content/assets/brand/`（`icon.svg`、`og.png`）与 `shared/`（`site-cover.png`）；两个站点页的 `cover` 都引用 `site:shared/site-cover.png`，因此该图片有 2 个内容引用方、不触发 `SHARED_UNUSED`/`SHARED_SINGLE_REF` 警告（`cover` 只校验，不渲染）。
+- 社团 about 富文本页（`clubs/{club}/content/pages/about.(md|mdx)`）的 `cover`、正文 `<Image>` 与 `seo.ogImage` 使用 club scope：只能写 `club:`、`site:` 或 `https://` 外链，裸名不允许（报 `ASSET_BARE_REF_SCOPE`）；真实页面均计入共享内容引用方，`clubs/{club}/content/_examples/pages/about.*` 不计。
 
 ## 结构资源（按约定名）
 
@@ -27,7 +28,7 @@
 
 - `site/content/meta.yaml`、社团 `meta.yaml` 中的 `seo.ogImage` 与 `members[].avatar` 只做存在性/格式/大小校验，**不计入共享内容引用方**。
 - 共享层非结构图片如果只被 meta 引用，按 0 个内容引用方处理，会产生 `SHARED_UNUSED` 警告（meta 引用不会让它变成“已使用”）。
-- 条目 frontmatter、站点页 frontmatter 的 `seo.ogImage` 会计入内容引用方。
+- 条目 frontmatter、站点页 frontmatter 与社团 about 页 frontmatter 的 `seo.ogImage` 会计入内容引用方；社团 about 页的 `cover` 与正文 `<Image>` 也计入，`_examples/pages` 不计。
 - `seo.ogImage` 按 site → club → entry/page 继承，输出为绝对 `og:image`。
 - site meta 默认 `seo.ogImage` 指向 `site:brand/og.png`（1200×630 PNG）；favicon 仍来自 `brand/icon.*`。
 

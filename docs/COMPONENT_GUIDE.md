@@ -29,7 +29,8 @@
 
 - `<Image>`：内容 props 为 `src`、`alt`、`caption?`、`width?`、`height?`；绑定层归一化为 `ImageRef` 并解析。本地非 SVG 走 Astro 图片优化；本地 SVG 以原图 URL 直出 `<img>`（保留可选 `width`/`height`）；外链走 `<img>`。
 - `<Link>`：内容 props 为 `to: LinkTarget`；绑定层解析为 URL。
-- `Card` / `CTA` 的 `to` 与 `Hero` 的 `actions[].to` 使用 `LinkTarget`，不是原始路径。`Hero` 输出页面唯一的 `<h1>`；使用 `Hero` 的页面通过 `ClubLayout pageHeading={false}` 把社团名降为 `<p class="club-name">`。
+- 站点页与社团 about 富文本页使用同一组件表；社团 about 页的 `Image`/`Link` 按当前社团 scope 绑定（资源需 `club:`/`site:` 或外链，链接按当前社团解析）。
+- `Card` / `CTA` 的 `to` 与 `Hero` 的 `actions[].to` 使用 `LinkTarget`，不是原始路径。`Hero` 内容契约新增可选 `headingLevel: 1 | 2`（默认 1）：模板中的 `Hero` 仍输出页面唯一的 `<h1>`，`headingLevel={2}` 输出 `<h2>`；MDX 正文中的 `<Hero>` 必须显式 `headingLevel={2}`（`MDX_HERO_HEADING`，省略或 `1` 均拒绝），页面唯一 `h1` 由模板提供。使用 `Hero` 的页面仍通过 `ClubLayout pageHeading={false}` 把社团名降为 `<p class="club-name">`；`BaseLayout` 为 `.hero-copy h1, .hero-copy h2` 提供同一标题样式。
 - 图片策略：`cover`/`images` 使用 `ImageRef`；本地非 SVG 走 Astro 图片优化；本地 SVG 直通原图；外链走 `<img>`。
 
 ## 组件清单

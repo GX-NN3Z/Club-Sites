@@ -105,6 +105,34 @@ seo:
 - `tags`/`order` 作为公共契约字段接受；当前站点页模板不渲染 `cover`/`tags`/`order`。
 - 站点页不能写 `club`/`type`（`SITE_PAGE_FORBIDDEN_FIELD`）；`kind`/`page` 由路径决定，写错值会报 `SITE_PAGE_KIND`/`SITE_PAGE_PAGE`。
 
+## 社团 about 富文本
+
+社团 about 页是**可选**的富文本页，固定放在 `src/clubs/{club}/content/pages/about.mdx`（或纯 Markdown `about.md`）；没有该文件时，社团 about 仍按原行为展示 `meta.yaml` 的简介、成员与关联链接。页面路由始终是 `/{club}/about`，不会因为该文件新增或改变路由。仓库演示：robotics 使用 `about.mdx`（含 Badge/Image/Link），photography 使用 `about.md`（纯 Markdown、无组件）。
+
+```mdx
+---
+title: 关于机器人社
+summary: 机器人社的社团介绍：我们一起做机器人、写代码，也把作品带进社区。
+---
+
+## 我们做什么
+
+我们每周聚在一起搭机器人、写控制代码，也把做出来的作品带进社区做演示。
+
+<Badge text="社团介绍" variant="accent" />
+
+<Image src="club:default-cover.png" alt="机器人社活动封面" />
+
+<Link to={{ to: 'entry', type: 'activity', id: 'open-day' }}>看看最近的开放日</Link>
+```
+
+- 路径与身份：`kind:'club-page'`、`page:'about'`、`club` 由路径/loader 派生；作者不需要也不应写错这些字段（`kind`/`page`/`club` 与路径冲突分别报 `CLUB_PAGE_KIND`/`CLUB_PAGE_PAGE`/`CLUB_PAGE_IDENTITY`）。写 `type` 报 `CLUB_PAGE_FORBIDDEN_FIELD`；`description` 不允许（报 `SCHEMA`）。
+- frontmatter：`title` 必填，`summary?`、`cover?`、`tags?`、`order?`、`slug?`、`theme?`、`seo?`；`title`/`summary`/`theme`/`seo` 覆盖 club 默认。
+- 正文规则与站点页、条目相同（同一 MDX/Markdown 子集与组件表，GFM 可用）；组件里的 `Image src`/`cover` 等资源 scope 是当前社团：必须写 `club:`（社团共享层）、`site:`（全站共享层）或 `https://` 外链，裸名会报 `ASSET_BARE_REF_SCOPE`；`<Link>` 的站内目标按当前社团解析。
+- `cover`、正文 `<Image>` 与 `seo.ogImage` 按 club scope 校验并计入内容引用方（`_examples` 不计），`club_about` 模板保留 `<h2>关于 {club.name}</h2>`、简介、成员、关联链接，只渲染可选正文，不渲染 `cover`/`tags`/`order`；`slug` 只校验格式，不改变固定路由。
+- SEO：页面有 `title` 时标题为 `{title} · 站点名`；没有富文本页时回退 `关于 {club.name} · 站点名`。`summary` 作为 description（`seo.description` 优先）；`summary` 为空或没有富文本页时回退 `club.intro`。
+- 示例放在 `src/clubs/{club}/content/_examples/pages/about.mdx`（也支持 `.md`）；与真实页共用同一 preflight 校验，但不进入 store、不生成路由、不计内容引用方；`_examples/pages` 在分析前会映射回 canonical 的 `pages` 路径。站点页示例在 `site/content/_examples/pages/`，社团 about 示例在 `clubs/{club}/content/_examples/pages/`。`clubs/*/content/pages/` 下只有 `about` 是社团 about 页；同目录（及 `_examples/pages`）的 `other.mdx` 等非 about 文件会由 loader 放行后由 SiteModel 报 `CONTENT_UNKNOWN`。
+
 ## 正文规则
 
 允许：
@@ -113,10 +141,13 @@ seo:
 - 外部 Markdown 链接（inline 形式，如 `[文字](https://example.com)`）。
 - 注入组件：`<Image>`、`<Gallery>`、`<Link>`、`<Badge>` 等（以组件指南为准）。
 - 字面量 props：字符串、数字、布尔、数组、对象。
+- 正文标题从 `##` 开始，按层级逐步嵌套（`##` → `###` → `####`，可回到较高级别），不能跳级；页面唯一的 `<h1>` 由模板提供。
+- 正文中可以使用 `<Hero>`，但必须显式写 `headingLevel={2}`（渲染为 `<h2>`）；模板中的 `Hero` 仍默认渲染 `<h1>`。
 
 禁止：
 
 - `import` / `export`、JS 表达式、裸 HTML、Markdown 图片（`![]()`）、组件表之外的标签。
+- 正文 `# 一级标题`（`MDX_H1`），或首标题从 `###` 开始/标题跳级（如 `###` 开头、`##` 后直接 `####`，`MDX_HEADING_SKIP`）。
 - 站内 Markdown 链接；站内跳转用 `<Link to={...}>`。
 - 普通引用式链接/定义（`[文字][id]` + `[id]: url`）；外链使用 inline 链接，站内使用 `<Link>`。脚注 `[^id]` 属于 GFM 语法，允许。
 - 组件 props 必须是字面量；`<Image>` 支持 `src`、`alt`、`caption?`、`width?`、`height?`。
@@ -126,8 +157,8 @@ seo:
 
 - `content/_drafts/`、`_archive/` 不参与构建与校验；`_examples/` 参与校验，但不生成页面/路由。
 - `content/entries/**` 下以 `_` 开头的文件也不参与构建。
-- 示例放在 `clubs/{club}/content/_examples/entries/{type}/{id}`（扩展名随 type：`.mdx`/`.md`/`.yaml`）或 `site/content/_examples/pages/{index|about}.mdx`（也可 `.md`）；它们使用同一套 preflight 校验，但不会生成页面，也不参与导航/索引；示例校验出错同样会阻断构建。`_examples` 同一路径下同名不同扩展名（如 `index.md` + `index.mdx`）也会在 prepare 阶段报重复内容 id。示例中的裸资源名仍按“条目私有层”查找，建议使用 `club:`/`site:` 或外链。
-- 当前仓库预置了 site 的 `_drafts/`、`_examples/pages/` 与 robotics 的 `_drafts/`、`_examples/entries/`、`_archive/`；`clubs/photography` 未预置这些可选目录（可按需创建）。
+- 示例放在 `clubs/{club}/content/_examples/entries/{type}/{id}`（扩展名随 type：`.mdx`/`.md`/`.yaml`）、`site/content/_examples/pages/{index|about}.mdx` 或 `clubs/{club}/content/_examples/pages/about.mdx`（页面示例也可 `.md`）；它们使用同一套 preflight 校验，但不会进入 store、不生成页面，也不参与导航/索引或内容引用计数；示例校验出错同样会阻断构建。`_examples` 同一路径下同名不同扩展名（如 `index.md` + `index.mdx`、`about.md` + `about.mdx`）也会在 prepare 阶段报重复内容 id。条目示例中的裸资源名按条目私有层查找；站点页/社团 about 页示例使用各自的 `site:`/`club:` scope（裸名不允许，建议写 `club:`/`site:` 或外链）。
+- 当前仓库预置了 site 的 `_drafts/`、`_examples/pages/`，robotics 的 `_drafts/`、`_examples/entries/`、`_examples/pages/`、`_archive/`，以及 robotics 的 `content/pages/about.mdx`、photography 的 `content/pages/about.md`；`clubs/photography` 未预置 `_drafts/`、`_archive/`、`_examples/` 这些可选目录（可按需创建）。
 - 归档条目时把私有资源一起移动；不要让 `assets/entries/{id}/` 残留。
 
 ## 常见错误
@@ -140,6 +171,9 @@ seo:
 - 站点页写 `description`：`SCHEMA`（改用 `summary`）；缺 `title` 等必填字段：loader 先跑 preflight，报带 `file`/`field` 的 `SCHEMA`，而不是 Astro 的通用 `InvalidContentEntryDataError`。
 - 同一对象写了多个未知字段：每个 key 各报一条 `SCHEMA`，`field` 分别为实际字段（如 `description`、`extra`，嵌套如 `theme.unknown`），不会拼成 `description.extra`。
 - 条目写 `kind`/`page`：`ENTRY_FORBIDDEN_FIELD`；站点页写 `club`/`type`：`SITE_PAGE_FORBIDDEN_FIELD`。
+- 社团 about 页写 `type`：`CLUB_PAGE_FORBIDDEN_FIELD`；`kind`/`page`/`club` 与路径冲突：`CLUB_PAGE_KIND`/`CLUB_PAGE_PAGE`/`CLUB_PAGE_IDENTITY`；`description` 报 `SCHEMA`；正文或 `cover` 用裸资源名报 `ASSET_BARE_REF_SCOPE`（需 `club:`/`site:` 或外链）。
+- 社团 `content/pages/` 下写非 `about` 文件（如 `other.mdx`，含 `_examples/pages/other.mdx`）：loader 不报通用错误，由 SiteModel 报 `CONTENT_UNKNOWN`（带文件路径）。
+- 正文写 `# 一级标题`：`MDX_H1`；首标题从 `###` 开始或标题层级跳级（如 `##` 后直接 `####`）：`MDX_HEADING_SKIP`；正文 `<Hero>` 未写 `headingLevel={2}`（或写 `1`）：`MDX_HERO_HEADING`。
 - 时间落在 DST gap：`TIME_FORMAT`；fall-back 歧义时间取较早时刻。
 - 裸名图片引用被其他条目使用：裸名只查当前条目的私有资源。
 - 共享图片没写 `club:` 或 `site:`：会按条目私有查找并失败；站点页 `cover` 用裸名也会失败（`ASSET_BARE_REF_SCOPE`）。

@@ -32,13 +32,15 @@ const { Hero, Timeline, Gallery } = components;
 - 站点 about：`content` 必填（preflight 保证站点页存在）。
 - 404：`kind: 'not-found'`，使用 `NotFoundProps`，无 `club` 与正文；`seo` 固定 `noindex`，布局不输出 canonical，页面输出 `dist/404.html` 且不进入 sitemap。
 - 社团 index：`data.featured`、`data.latest`、`data.byType`。
+- 社团 about：`club`、`data.members`、`data.links`，`content?` 为可选富文本正文（来自 `clubs/{club}/content/pages/about.(md|mdx)`）；无该文件时 `content` 为 `undefined`，模板仍渲染 `<h2>关于 {club.name}</h2>`、简介、成员、关联链接。`ClubAboutProps` 的 `content?` 与 `PageContext` 的 `{ kind:'club'; page:'about'; content?: MdxContent }` 对应。
 - 类型列表：`data.meta`、`data.entries`。
 - 条目详情：`entry` + 可选 `content` + `media`；gallery 没有正文。
 - 列表的 `EntrySummary.cover` 已由装配层解析为 `ResolvedImage`；模板可直接传给 `Card`/`Hero`。条目详情仍可传原始 `ImageRef`，由绑定组件解析。
 - `EntrySummary.startAt` 保留原始值，`startAtLabel` 是已按站点时区格式化的展示文案；模板直接使用 `startAtLabel`。
 - 类型列表的 `data.meta.intro` 用作 Hero 副标题（空串时模板回退 `data.meta.listIntro`），`data.meta.listIntro` 同时用作列表说明；SEO description 由装配层生成为 `{club.name}：{meta.intro || meta.listIntro}`（空串视为缺失；两者都缺省时回退到社团/站点默认 description）。
 - 导航：`site.nav` 与 `club.nav` 已由装配层解析成 `{ label, href }`；指向没有已发布条目的 `(club, type)` 的 `type-list` 项会被自动省略，模板只需遍历，不要再自行解析或补链接。
-- SEO：`seo` 已按 site → club → entry/page 解析好（`title`、`description`、`ogImageUrl`、`noindex`），布局直接消费。默认标题为站点页 `{title} · {站点名}`、社团主页 `{club.name} · {站点名}`、社团 about `关于 {club.name} · {站点名}`、类型列表 `{club.name}{data.meta.label} · {站点名}`、条目 `{entry.title} · {站点名}`、404 `页面不存在 · {站点名}`。description：站点页/条目用 `summary`（`seo.description` 优先），club about 为社团简介 `club.intro`，type-list 为上述带社团名前缀的文案。
-- 标题层级：每个输出页面恰好一个 `<h1>` 且标题层级不跳级。`ClubLayout` 的 `pageHeading` 默认为 true；有 `Hero` 的页面（社团主页、类型列表、条目详情）传 `pageHeading={false}`，社团名渲染为 `<p class="club-name">`，由 `Hero` 提供唯一 `<h1>`；`club_about` 保留布局 `<h1>`；类型列表在列表前输出 `<h2>全部{data.meta.pluralLabel}</h2>`。
+- SEO：`seo` 已按 site → club → entry/page 解析好（`title`、`description`、`ogImageUrl`、`noindex`），布局直接消费。默认标题为站点页 `{title} · {站点名}`、社团主页 `{club.name} · {站点名}`、社团 about 无富文本页时 `关于 {club.name} · {站点名}`（有富文本页时用其 `title`）、类型列表 `{club.name}{data.meta.label} · {站点名}`、条目 `{entry.title} · {站点名}`、404 `页面不存在 · {站点名}`。description：站点页/条目用 `summary`（`seo.description` 优先），club about 有富文本页时用页 `summary`、`summary` 为空/没有富文本页时回退 `club.intro`，type-list 为上述带社团名前缀的文案。
+- 标题层级：每个输出页面恰好一个 `<h1>` 且标题层级不跳级。`ClubLayout` 的 `pageHeading` 默认为 true；有 `Hero` 的页面（社团主页、类型列表、条目详情）传 `pageHeading={false}`，社团名渲染为 `<p class="club-name">`，由 `Hero` 提供唯一 `<h1>`；`club_about` 保留布局 `<h1>`；类型列表在列表前输出 `<h2>全部{data.meta.pluralLabel}</h2>`。模板中的 `Hero` 默认 `headingLevel: 1`（仍渲染 `<h1>`）；MDX 正文中的 `Hero` 必须 `headingLevel={2}`（渲染 `<h2>`），正文标题从 `##` 开始且不得跳级。
 - `urls` 是 `LinkResolverPort`，公开 `resolve(target, currentClub?)` 与 `resolveNav(target, currentClub?)`；导航省略空类型使用 `resolveNav`。
 - 站点页 frontmatter 的 `title`/`summary` 已折算进 `seo`；`cover`/`tags`/`order`/`slug` 当前不进入模板上下文（只接受并校验，`slug` 不改变路由）。站点页正文仍通过 `content` 渲染。
+- 社团 about 富文本页同理：`title`/`summary`/`theme`/`seo` 已折算进页面上下文；`cover`/`tags`/`order`/`slug` 不进入模板上下文（只校验，`slug` 不改变 `/{club}/about` 路由）；正文通过 `content` 渲染，资源按 club scope 绑定。
