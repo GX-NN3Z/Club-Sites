@@ -1,6 +1,6 @@
 # 社团展示静态生成器 — 设计基线 v2
 
-状态：**已冻结**（2027-01-01）
+状态：**已冻结**（2027-01-01；已按同批确认决策同步修订实现细节）
 技术基线：Astro 7.5.x、`@astrojs/mdx` 8.x、TypeScript strict、Node 22.23+。
 
 > 这份文档替代原框架说明中与页面模型、引用模型、校验模型冲突的细节；原说明的五条设计原则与目录边界继续有效。原计划中的 AI skills 继续暂停，部署不在范围内。
@@ -60,7 +60,7 @@ v2 用四个机制补上：
     │   ├── site-model.ts         # 纯归一化 + 索引 + validateSite
     │   ├── assemble-page.ts      # 回退、合并、MDX、排序、页面数据
     │   ├── bind-components.ts    # 内容 props → resolved props
-    │   ├── content-loader.ts     # 自定义 loader：注入身份字段后 parseData
+    │   ├── content-loader.ts     # 自定义 loader：注入身份字段 → preflight → parseData
     │   ├── registry-generator.ts # 扫描模板/组件并写 registry
     │   ├── astro-runtime.ts      # renderContent 适配器
     │   ├── diagnostics.ts        # Diagnostic 与格式化
@@ -94,19 +94,19 @@ v2 用四个机制补上：
     │   └── content/
     │       ├── meta.yaml
     │       ├── types.yaml
-    │       ├── pages/index.mdx、about.mdx
-    │       ├── assets/brand/、shared/
-    │       ├── _drafts/
-    │       └── _examples/pages/
+    │       ├── pages/index.mdx、about.mdx     # 也接受同名 .md 站点页
+    │       ├── assets/brand/           # 全站共享层（site:）；site/content/assets/shared/ 未预置
+    │       ├── _drafts/                # 可选；当前仓库未预置
+    │       └── _examples/pages/        # 可选；当前仓库未预置
     ├── clubs/
     │   └── <club-slug>/
     │       ├── meta.yaml
     │       ├── content/
     │       │   ├── entries/{activities,workshops,galleries}/
     │       │   ├── assets/entries/{id}/、shared/
-    │       │   ├── _drafts/
-    │       │   ├── _archive/
-    │       │   └── _examples/entries/
+    │       │   ├── _drafts/            # 可选；当前 robotics 预置
+    │       │   ├── _archive/           # 可选；当前仓库未预置
+    │       │   └── _examples/entries/  # 可选；当前 robotics 预置
     │       ├── templates/
     │       └── components/
     ├── pages/
@@ -117,6 +117,8 @@ v2 用四个机制补上：
     │   └── robots.txt.ts
     └── content.config.ts
 ```
+> 目录树中标为“可选”的路径按约定存在时生效；在标为可选的路径中，当前仓库只预置了 `src/clubs/robotics/content/_drafts/` 与 `src/clubs/robotics/content/_examples/entries/`，没有预置 `site/content/_drafts`、`site/content/_examples/pages`、`site/content/assets/shared`、`clubs/*/content/_archive`。真实构建测试会在临时副本中注入 `_examples/pages`、`_archive`、`_drafts`、`about` 条目与探针，不修改仓库内容树。
+
 与初稿相比的实质变化：
 
 - 图库图片不再有独立的 `content/assets/galleries/` 根；所有条目私有资源都在 `content/assets/entries/{id}/`。
@@ -150,15 +152,16 @@ v2 用四个机制补上：
 - `/{club}`、`/{club}/about`：社团主页、社团介绍。
 - `/{club}/{urlSegment}`：类型列表页。
 - `/{club}/{urlSegment}/{identifier}`：条目详情页。
-- `identifier` 默认是文件名（去扩展），条目的 `slug` 可覆盖 URL 段；私有资源目录始终使用 `id`，不使用 `slug`。
-- 列表页只对存在已发布条目的 `(club, type)` 生成；导航省略空类型。
+- `identifier` 默认是规范化后的文件名（去扩展），条目的 `slug` 可覆盖 URL 段；`id` 保留文件名大小写并用于私有资源目录，私有资源目录始终使用 `id`，不使用 `slug`。
+- 列表页只对存在已发布条目的 `(club, type)` 生成。站点/社团 `nav` 中指向已知社团、但该 `(club, type)` 没有已发布条目的 `type-list` 项会被自动省略（不报错、不渲染，`_examples` 不计入已发布条目）；不存在的 club/entry、站点级缺 club 等其它无效导航目标仍报 `LINK_TARGET`。正文或组件中的显式 `type-list` 链接保持严格校验。
 
 ### 3.3 URL / slug 规则
 
-- `slug` 允许 Unicode（含中文），禁止 `/`、反斜杠、空白、控制字符；禁止 `_` 前缀。
-- 规范化：NFC；ASCII 转小写；按规范化后的值做大小写不敏感查重。
-- 保留字：`about` 不能作为 club slug 或 type URL 段；`index` 不能作为 type key/URL 段；`_` 开头的目录/文件不参与构建。
-- 所有链接由 `PathPolicy` 生成，模板不拼 URL；`base` 与编码在这里处理。普通页面 URL 统一不带尾斜杠，base 根（如 `/sub/`）保留尾斜杠；canonical/sitemap 与链接保持一致。
+- 条目 `id` 是文件名（去扩展名，保留大小写），也是私有资源目录 `assets/entries/{id}/` 的名字；同一社团内条目 `id` 在所有 type 间唯一，跨 type 同名报 `ENTRY_ID_COLLISION`（`_examples` 与已发布条目分别查重）；不同社团可以同名。`slug` 只在 `(club, type)` 内查重（`SLUG_COLLISION`）；`slug` 覆盖 URL 段，不改变 `id` 与资源目录。
+- `slug`（以及条目 id 与站点页 `slug` 的格式校验）允许 Unicode 字母/数字与 `-`、`_`、`.`；首字符必须是 Unicode 字母、数字或 `-`（不能 `.`、`_`）；禁止 `/`、`\`、任意空白、控制/格式字符、`_` 前缀、空串、`.`、`..`。`2027.open-day`、`-foo`、`photo..png` 合法，`_draft`、带空白、`a/b` 非法；单独的 `-` 允许。
+- 规范化：NFC；ASCII 转小写；不静默 trim（前后空白按非法输入报错）；按规范化后的值做大小写不敏感查重。显式空的 `slug` 报 `SLUG`，不回退到文件名；默认 URL 段是规范化后的 `id`。
+- 保留字：`about`、`sitemap.xml`、`robots.txt` 不能作为 club slug（`index` 允许作为 club slug；preflight 报 `CLUB_SLUG`/`CLUB_SLUG_RESERVED`）；`about`、`index`、`sitemap.xml`、`robots.txt` 不能作为 type URL 段；`index` 不能作为 type key。保留字检查在规范化（ASCII 转小写）之后进行，`SITEMAP.XML` 也会被拒绝。条目 `id`/`slug` 不参与保留字检查，可以叫 `sitemap.xml` 或 `robots.txt`（其 URL 在 `/{club}/{type}/` 下，不与顶层 `sitemap.xml`/`robots.txt` 路由冲突）。`_` 开头的目录/文件不参与构建。
+- 所有链接由 `PathPolicy` 生成，模板不拼 URL；`base` 与编码在这里处理。普通页面 URL 统一不带尾斜杠，base 根（如 `/sub/`）保留尾斜杠；canonical、链接与 `sitemap.xml` 保持一致（sitemap 复用 `model.routes`）。
 - 站点页、社团页、类型列表、条目详情的路由枚举全部来自 `SiteModel`；catch-all 不读路由参数来猜业务类型。
 
 ## 4. Meta 四层
@@ -168,14 +171,15 @@ v2 用四个机制补上：
 | site | `site/content/meta.yaml` | 站点身份、时区、默认主题、站点导航、页脚、SEO 默认值、品牌资源、`externalImageHosts` | 基础层 |
 | type | `site/content/types.yaml` | 每个 type 的 `label`、`pluralLabel`、`intro`、`listIntro` | 按 type key 查全局表，不参与覆盖 |
 | club | `clubs/{club}/meta.yaml` | 社团身份、简介、主题覆盖、社团导航、成员、链接、`order`、默认封面、SEO 覆盖 | theme/SEO 覆盖 site；nav/members 整体替换 |
-| entry/page | 条目/页面 frontmatter | title、summary、cover、tags、slug、order、`theme?`、`seo?` | theme/SEO 覆盖 club |
+| entry/page | 条目 frontmatter、站点页 frontmatter | title、summary、cover、tags、slug、order、`theme?`、`seo?` | theme/SEO 覆盖 club（站点页覆盖 site 默认值） |
 
 规则：
 
 - `theme`、`seo` 解析顺序：site → club → entry/page。
 - `nav`、`members` 不继承：站点用站点导航，社团用社团导航；成员只属于社团。
 - `externalImageHosts` 只在 site 层；缺省视为空数组，允许任意 https host。`timezone` 可省略，默认 `Asia/Shanghai`。
-- `site/content/assets/brand/icon.*` 被自动识别为站点 favicon；`seo.ogImage` 按 site → club → entry/page 继承，输出为绝对 `og:image`。
+- 站点页 frontmatter 契约：`title`、`summary?`、`cover?`、`tags?`、`order?`、`slug?`、`theme?`、`seo?`；原 `description` 已移除，改用 `summary`（作为 SEO description 的回退）。站点页路由固定为 `/`、`/about`；`slug` 只校验格式、不改变路由；`cover` 按 site scope 校验（`site:` 前缀或 https 外链）；`tags`/`order` 作为公共契约字段接受（当前站点页模板不渲染 `cover`/`tags`/`order`，仅接受并校验）。
+- `site/content/assets/brand/icon.*`（单扩展名精确匹配）被自动识别为站点 favicon；`seo.ogImage` 按 site → club → entry/page 继承，输出为绝对 `og:image`。meta 层（site/club）的 `seo.ogImage` 与 `members[].avatar` 只校验、不计入共享内容引用方；条目与站点页的 `seo.ogImage` 计入内容引用方（见 §6.1）。
 - 类型契约在 TypeScript；类型展示文案在 `types.yaml`；两者由 preflight 对齐。
 - 归属：site meta 与 `types.yaml` 由站点维护者维护；club meta 由社团维护者维护；entry/page 由内容作者/站点维护者维护。
 - 主题 token 使用固定语义键与颜色格式校验，最终注入 CSS 变量；不允许任意 CSS。
@@ -187,11 +191,11 @@ v2 用四个机制补上：
 
 - `title`、`summary?`、`cover?`（`ImageRef`）、`tags?`、`order?`、`slug?`。
 - 可选媒体与活动字段：`images?`、`videos?`、`attachments?`、`startAt`（带时间 type）、`endAt?`、`duration?`、`location?`、`online?`、`mapLink?`、`hosts?`、`mentors?`、`participants?`。
-- `club`、`type`、`id` 由路径与文件名推导，不由作者填写。
+- `club`、`type`、`id` 由路径与文件名推导，不由作者填写：loader 注入路径派生的 `club`/`type`，`id` 取文件名（保留大小写）；若作者填写 `club`/`type` 且与路径不一致报 `ENTRY_IDENTITY`，站点页填写 `club`/`type` 报 `SITE_PAGE_FORBIDDEN_FIELD`；`id` 不是 frontmatter 字段，写入会按未知字段报 `SCHEMA`。同一社团内条目 `id` 在所有 type 间唯一（`ENTRY_ID_COLLISION`）。
 
 ### 5.2 格式
 
-- `activity` / `workshop`：MDX 文本。接受 `.mdx`（可写组件）与 `.md`（纯 Markdown，不可写组件/图片）。两者共用同一 frontmatter 契约。
+- `activity` / `workshop`：MDX 文本。接受 `.mdx`（可写组件）与 `.md`（纯 Markdown，不可写组件/图片）。两者共用同一 frontmatter 契约，并都启用 GFM（表格、任务列表、删除线、autolink、脚注）；普通引用式链接/定义与 Markdown 图片仍禁止。
 - `gallery`：YAML，使用 `images: ImageRef[]`（至少 1 张）。
 - 取消 `sections[]`；长文只在正文。`activity` 保留 `milestones[]`（结构化时间线数据）。
 
@@ -201,7 +205,8 @@ v2 用四个机制补上：
 - 删除 `date`；显示日期由 `startAt` 派生。
 - `duration` 仅作可选展示文案；存在 `endAt` 时校验与时间差一致。支持 `2 小时`、`1.5 小时`、`90 分钟`、`1 小时 30 分钟`、`2 小时半`、`2h`、`1h30m` 等写法。
 - 默认时区 `Asia/Shanghai`；带偏移的 ISO 8601 优先，无偏移按站点时区解释；存储时归一化为时刻，显示用站点时区。
-- 时间解析校验日历/时钟分量（拒绝 `2027-02-30`、`25:61` 等），支持秒的小数部分；带 DST 的时区按换算后的实际时刻重新取偏移。
+- 时间解析校验日历/时钟分量（拒绝 `2027-02-30`、`25:61` 等），支持秒的小数部分（如 `.123`）；本地时间带非零毫秒不会因时区偏移计算而错位。
+- DST 按换算后的实际时刻重新取偏移；spring-forward gap 中不存在的本地时间报错（条目时间校验为 `TIME_FORMAT`），不会静默落到错误时刻；fall-back 重叠时间取较早时刻。
 
 ### 5.4 人员
 
@@ -217,18 +222,19 @@ v2 用四个机制补上：
 
 ### 5.6 页面
 
-- 站点 index/about：`site/content/pages/` 的 MDX + site meta。
+- 站点 index/about：`site/content/pages/` 的 MDX（也可用纯 Markdown `.md`）+ site meta。frontmatter 用 §4 的站点页契约（`title`、`summary?`、`cover?`、`tags?`、`order?`、`slug?`、`theme?`、`seo?`；`description` 已移除）；`summary` 作为 SEO description 回退，`cover` 按 site scope 校验，`slug` 只校验格式、不改变固定路由 `/`、`/about`。
 - 社团 index：meta + 预计算列表数据。
 - 社团 about：meta 的简介、成员、关联链接；v1 不设独立富文本 club about 页。
 - 类型列表：type meta 的展示文案 + 预计算列表。
-- 条目详情：条目数据 + MDX 正文 + 同一组件表 + `media`（已解析的视频与附件）。视频外链仅 https；附件只能是本地资源（裸名 / `club:` / `site:`）。
+- 条目详情：条目数据 + MDX 正文 + 同一组件表 + `media`（已解析的视频与附件）。视频外链仅 https；附件只能是本地资源（裸名 / `club:` / `site:`），构建期输出为 `/_astro/...` 静态文件。
+- SEO 标题默认值：站点页 `{title} · {站点名}`、社团主页 `{club.name} · {站点名}`、社团 about `关于 {club.name} · {站点名}`、类型列表 `{club.name}{types.yaml 的 label} · {站点名}`、条目 `{entry.title} · {站点名}`。站点页/条目可用 `seo.title` 覆盖；社团页默认标题可被 `club.seo.title`/`site.seo.title` 覆盖；类型列表把 `{club.name}{types.yaml 的 label}` 作为页面 title。SEO description 的解析顺序为 `page.seo.description` → 页面/条目 `summary` → `club.seo.description` → `club.intro` → `site.seo.description` → `site.description`。
 
 ## 6. 引用模型
 
 ### 6.1 资源
 
 - `ImageRef = { src, alt, caption?, width?, height? }`；`src` 是逻辑名或 `https://` 外链。
-- `VideoRef`、`FileRef` 结构在 `schemas/assets.ts`；视频使用 https 外链（`src`），`poster` 是 `ImageRef`；附件使用本地资源逻辑名，preflight 检查存在性，构建期解析为下载 URL。`mapLink` 只接受 http(s)。
+- `VideoRef`、`FileRef` 结构在 `schemas/assets.ts`；视频使用 https 外链（`src`），`poster` 是 `ImageRef`；附件使用本地资源逻辑名，preflight 检查存在性，构建期经 `?url&no-inline` 输出为 `/_astro/...` 静态文件（不会内联成 `data:` URL），页面用 `<a href download>` 提供下载。`mapLink` 只接受 http(s)。
 - 作用域：
   - 裸名：只查当前条目的私有层 `assets/entries/{id}/`。
   - `club:`：社团共享层 `assets/shared/`。
@@ -240,10 +246,11 @@ v2 用四个机制补上：
   - `alt` 必填；`width`/`height` 可选。
   - 不做存在性、格式、大小、归属校验；不参与共享引用计数。
   - 本地图片走 Astro 图片优化；外链走普通 `<img>`，不走本地 image service。
-- 固定结构资源：`logo.*`、`banner.*`、`default-cover.*`、`members/{id}.*`、站点 `brand/*`（其中 `brand/icon.*` 作为 favicon）。`cover` 是显式 `ImageRef`，旧 `cover.*` 固定名约定删除；默认封面保留固定名，`alt` 来自 `club-meta.defaultCoverAlt`。`members/{id}.*` 在 `meta.members[].avatar` 缺省时自动绑定，显式 `avatar` 覆盖它；结构资源也检查图片格式、大小上限和同 stem 多扩展名冲突。
+- 固定结构资源：`logo.*`、`banner.*`、`default-cover.*` 只匹配精确基名 + 单扩展名（大小写不敏感；`logo.old.png` 是普通共享资源）；`members/{id}.*` 的 `members/` 前缀大小写敏感，扩展名取最后一个点之后的部分，`id` 精确匹配（`members/foo.bar.png` 不会绑定成员 `foo`，成员 `a.b` 对应 `members/a.b.png`）；站点 `brand/*` 前缀大小写不敏感（`brand/` 下所有文件都按结构资源检查），`brand/icon.*`（单扩展名精确匹配）作为 favicon。`cover` 是显式 `ImageRef`，旧 `cover.*` 固定名约定删除；默认封面保留固定名，`alt` 来自 `club-meta.defaultCoverAlt`。`members/{id}.*` 在 `meta.members[].avatar` 缺省时自动绑定，显式 `avatar` 覆盖它；结构资源也检查图片格式、大小上限和同名歧义：固定名（`logo.*`/`banner.*`/`default-cover.*`）与站点 `brand/` 按大小写不敏感的 stem 分组，`members/` 因成员 id 大小写敏感而按大小写敏感的 stem 分组；例如 `logo.png` 与 `Logo.png` 冲突，`members/Foo.png` 与 `members/foo.png` 不冲突，但 `members/Foo.png` 与 `members/Foo.PNG` 冲突，均报 `STRUCTURAL_AMBIGUOUS`。
 - 正文只允许 `<Image>` / `<Gallery>`，禁止裸 Markdown 图片。
-- 引用计数：内容共享资源建议至少两个内容引用方（已发布条目或站点页；`_examples` 不计入）；0/1 个引用方产生 `SHARED_UNUSED`/`SHARED_SINGLE_REF` 警告，不阻断构建。结构资源豁免；外链不计数。孤儿检查扫描参与校验的条目私有目录（含 `_examples`）；`_drafts`、`_archive` 整体不进入构建。
-- 格式、大小上限集中在 `schemas/assets.ts`；`Image` 组件支持传 `width`/`height`（外链图作为 `<img>` 属性，本地图使用 Vite metadata）。
+- 引用计数：内容共享资源建议至少两个内容引用方（已发布条目或站点页；`_examples` 不计入）；0/1 个引用方产生 `SHARED_UNUSED`/`SHARED_SINGLE_REF` 警告，不阻断构建。结构资源豁免；外链不计数。site/club meta 中的 `seo.ogImage`、`members[].avatar` 只校验、不计入内容引用方（共享非结构图片若只被 meta 引用，按 0 个引用方报 `SHARED_UNUSED`）；条目与站点页的 `seo.ogImage` 计入内容引用方。孤儿检查扫描参与校验的条目私有目录（含 `_examples`）；`_drafts`、`_archive` 整体不进入构建。
+- 逻辑名中的 `.` 按字面字符处理（`photo..png` 是合法文件名，不按路径穿越处理）；`../x` 因找不到报 `ASSET_NOT_FOUND`；反斜杠与绝对路径仍是非法逻辑名。
+- 格式、大小上限集中在 `schemas/assets.ts`；`Image` 组件支持传 `width`/`height`（外链图作为 `<img>` 属性，本地图使用 Vite metadata）。图片扩展名必须全小写或全大写：被引用的内容图混合大小写报 `ASSET_IMAGE_EXTENSION_CASE`，结构资源混合大小写报 `STRUCTURAL_IMAGE_FORMAT`；未被引用且非结构的文件不会仅因扩展名大小写报格式错误（共享层仍可能得到 `SHARED_UNUSED`/`SHARED_SINGLE_REF` 警告）。图片索引同时匹配全小写/全大写扩展名。
 
 ### 6.2 链接
 
@@ -261,6 +268,7 @@ type LinkTarget =
 ```
 
 - 社团/条目上下文省略 `club` 表示当前社团；站点级上下文必须给出。
+- 站点/社团 `nav` 解析时，指向已存在社团但该 `(club, type)` 没有已发布条目的 `type-list` 项自动省略（不报错、不渲染；`_examples` 不计入已发布条目）；不存在的 club/entry、站点级缺 club 等其它无效目标仍报 `LINK_TARGET`。正文与组件中的显式 `type-list` 链接继续走严格 `resolveLinkTarget`，目标列表为空时报错。
 - `Card`、`CTA`、`Hero` 的动作/跳转使用 `to: LinkTarget`；新增 `<Link>` 组件用于正文内链。
 - 内容作者不写路径；Markdown 链接只允许外链，站内链接必须走 `<Link>` 或组件 `to`。
 - 路由变更由 `PathPolicy` 重新生成；不用手工改内容。
@@ -271,12 +279,12 @@ type LinkTarget =
 
 ```ts
 type PageServices = {
-  site: SiteView;              // 含 base 感知的 homeHref 与可选 icon
+  site: SiteView;              // 含 base 感知的 homeHref 与可选 icon；nav 已解析并省略空类型
   theme: ResolvedTheme;        // site → club → entry/page
   seo: ResolvedSeo;            // site → club → entry/page
   components: BoundComponents; // 全站实现 + 当前社团覆盖；资源/链接已绑定
-  assets: AssetResolver;
-  urls: UrlPolicy;
+  assets: AssetResolverPort;   // resolveImage / resolveFile
+  urls: LinkResolverPort;      // resolve(target, currentClub?)
   now: Date;
 };
 
@@ -289,16 +297,23 @@ type PageContext =
   | (PageServices & { kind: 'entry'; club: ClubView; entry: Entry; content?: MdxContent; media: EntryMedia });
 ```
 
-`EntryMedia` 是装配层解析后的 `{ videos: ResolvedVideo[]; attachments: ResolvedFile[] }`；`site.about` 的 `content` 必填，由 preflight 保证站点页存在。
+`EntryMedia` 是装配层解析后的 `{ videos: ResolvedVideo[]; attachments: ResolvedFile[] }`；`site.about` 的 `content` 必填，由 preflight 保证站点页存在。`urls` 的类型是 `LinkResolverPort`，只公开 `resolve`；导航省略空类型所需的 `resolveNav` 由 `createLinkResolver` 额外提供，只在装配层内部使用，不进入 `PageServices`。
 
 每个模板的 Props 是上面的收窄：
 
 ```ts
-type EntryTemplateProps<T extends EntryType> =
-  Extract<PageContext, { kind: 'entry'; entry: EntryOf<T> }>;
+type EntryProps<T extends EntryType> = Omit<
+  Extract<PageContext, { kind: 'entry' }>,
+  'entry'
+> & { entry: EntryOf<T> };
+
+type TypeListProps<T extends EntryType> = Omit<
+  Extract<PageContext, { kind: 'type-list' }>,
+  'type'
+> & { type: T };
 ```
 
-模板只拿到一个对象；`entry` 按 type 自动收窄；`content` 是装配层预渲染的 MDX；`components` 是已绑定资源/链接的同一张表。模板不查询集合、不读路由参数、不拼物理路径、不调用 `render`。
+站点页/社团页/列表页/条目详情的 Props 分别是 `SiteIndexProps`、`SiteAboutProps`、`ClubIndexProps`、`ClubAboutProps`、各 type 的 `TypeListProps<T>` 与 `EntryProps<T>`。模板只拿到一个对象；`entry` 按 type 自动收窄；`content` 是装配层预渲染的 MDX；`components` 是已绑定资源/链接的同一张表。模板不查询集合、不读路由参数、不拼物理路径、不调用 `render`。
 
 ### 7.2 模块职责
 
@@ -306,11 +321,11 @@ type EntryTemplateProps<T extends EntryType> =
 - `buildSiteModel(raw)`：纯归一化；路径→club/type、meta、entries、pages、assets、types、routes，构造 `SiteModel`。
 - `validateSite(model)`：跨文件校验（资源/链接、模板/组件存在性与覆盖、站点页、时间/媒体、归属/计数），返回 `Diagnostic[]`；不依赖 Astro 渲染。`analyzeSite(input)` 组合归一化与 `validateSite(model)`；`types.yaml` 的形状/类型对齐在归一化阶段检查，模板 Props 兼容性由生成 registry 的类型断言检查。
 - `assemblePage(model, route, deps)`：深层装配；回退、合并、资源/链接绑定、MDX 渲染、排序、页面数据。`deps` 注入 `renderContent`、`now`、`base` 与 registry。
-- `bindComponents(table, assets, links)`：内容 props（`ImageRef` / `LinkTarget`）→ resolved props；模板和 MDX 共用。
-- `PathPolicy`、`AssetResolver`、`LinkResolver`：纯规则模块。
+- `bindComponents({ components, assets, urls })`：内容 props（`ImageRef` / `LinkTarget`）→ resolved props；模板和 MDX 共用。
+- `PathPolicy`、`AssetResolver`、`LinkResolver`：纯规则模块；`createLinkResolver` 额外返回 `resolveNav` 供导航省略使用。
 - `validateMdx(source, ctx)`：受限 AST 校验。
 - 生成的 `registry.ts`：导入所有模板/组件实现并断言契约；不手改。
-- `content-loader.ts`：先注入 `club`/`type` 或 `kind`/`page`，再调用 `parseData` 用集合 schema 校验；使用 Astro 注册的 entry type 解析 frontmatter/YAML，不引入第二个解析器。`clubs/*/content/_examples/entries/` 与 `site/content/_examples/pages/` 的内容走同一解析与校验，但不进入 store 与路由。
+- `content-loader.ts`：先读取内容文件原始 frontmatter/正文并注入路径派生的 `club`/`type` 或 `kind`/`page`；再基于原始 frontmatter 跑 `SiteModel`/preflight，全部通过后才调用 `parseData` 用集合联合 schema 校验并渲染，最后写入 store。因此缺失必填字段、未知字段、`ENTRY_FORBIDDEN_FIELD`、`SITE_PAGE_*` 等会以带 `file`/`field` 的诊断在 `parseData` 之前报出，而不是 Astro 的通用 `InvalidContentEntryDataError`。使用 Astro 注册的 entry type 解析 frontmatter/YAML，不引入第二个解析器。`clubs/*/content/_examples/entries/` 与 `site/content/_examples/pages/` 的内容走同一解析与校验，但不进入 store 与路由；同一路径下同名不同扩展名在 prepare 阶段报重复内容 id（store 内容与 `_examples` 都检查）。
 
 `template-resolver`、`component-resolver`、`club-registry` 作为独立公共模块会太浅，并回 `SiteModel` 与 generated registry。不增加额外存储接口：`loadSite` 是唯一适配器；测试穿过 `buildSiteModel` / `validateSite` / `assemblePage`。
 
@@ -319,10 +334,11 @@ type EntryTemplateProps<T extends EntryType> =
 - 可注入组件全部有全站契约；社团专属组件只允许在社团模板内直接 import，不进组件表、不进 MDX。
 - 组件契约写在 `schemas/component-props.ts`；纯实现接收 resolved props；绑定层负责把内容契约转成 resolved props。
 - 全站组件清单（v2）：`Hero`、`Card`、`Gallery`、`CodeBlock`、`Timeline`、`Badge`、`MemberList`、`CTA`、`Table`、`Tabs`，外加 `Image`、`Link`。当前 12 个全部实现。
-- MDX 允许：标准 Markdown/GFM、外部 Markdown 链接、白名单组件标签、字面量 props（字符串/数字/布尔/数组/对象）。
-- MDX 禁止：`import`/`export`、JSX 表达式、裸 HTML、Markdown 图片、动态属性、函数调用、组件表之外的标签。
+- MDX 允许：标准 Markdown/GFM（表格、任务列表、删除线、autolink、脚注）、外部 Markdown 链接、白名单组件标签、字面量 props（字符串/数字/布尔/数组/对象）。`remark-gfm` 在 MDX 与纯 Markdown 校验中都启用。
+- MDX 禁止：`import`/`export`、JSX 表达式、裸 HTML、Markdown 图片、动态属性、函数调用、组件表之外的标签；普通引用式链接/定义（`[文字][id]` + `[id]: url`）仍禁止（脚注 `[^id]` 是 GFM 语法，不属于引用式链接）。
 - 组件 props 按全站内容契约检查；`Image` 的 `src`/`alt` 归一化为 `ImageRef`，`Gallery.images` 是 `ImageRef[]`，`Link.to` 是 `LinkTarget`。
-- 生成的 registry 在 Astro 配置钩子/CLI/`astro check` 中检查：缺失必填模板、模板 Props 不匹配、组件覆盖违反契约、未知社团模板、社团覆盖站点页模板。新增文件不改注册表。
+- 全站模板集是闭合的：`src/site/templates/` 中出现契约之外的模板时，preflight 报 `TEMPLATE_UNKNOWN`，registry 生成阶段也会拒绝生成；社团模板只能覆盖契约内模板，且不能覆盖站点页模板。
+- 生成的 registry 在 Astro 配置钩子/CLI/`astro check` 中检查：缺失必填模板、额外/未知模板、模板 Props 不匹配、组件覆盖违反契约、未知社团模板、社团覆盖站点页模板。新增模板/组件实现文件会由 registry 自动纳入，但必须先在契约/type registry 中登记，不能只放文件。
 
 ## 8. 角色
 
@@ -338,9 +354,9 @@ type EntryTemplateProps<T extends EntryType> =
 
 preflight 聚合四类，分工如下：
 
-1. 集合契约：内容由 loader 的 `parseData`（集合联合 schema）校验；`SiteModel` 再检查 MDX AST、时间/时长、媒体字段；`types.yaml` 的形状与 type key 对齐在 `analyzeSite` 中完成。
+1. 集合契约：loader 先基于原始 frontmatter 运行 `SiteModel`/preflight（`entrySchema` / `sitePageSchema`、MDX AST、时间/时长、媒体字段），再调用 `parseData`（集合联合 schema）校验并渲染后写入 store。缺失必填字段、未知字段、`ENTRY_FORBIDDEN_FIELD`、`SITE_PAGE_*` 等由 preflight 先报出并带 `file`/`field`，不会落到 Astro 的通用 `InvalidContentEntryDataError`；同一对象的多个未知字段会按 key 拆成多条 `SCHEMA` 诊断（`field` 分别为实际字段，如 `description`、`extra`、`theme.unknown`，不拼成 `description.extra`）；`types.yaml` 的形状与 type key 对齐在 `analyzeSite` 中完成。
 2. 资源引用：`validateSite(model)` 检查存在性、alt、格式、大小、归属、共享计数、孤儿，以及结构资源。
-3. 契约一致性：`validateSite(model)` 检查 type registry、模板/组件文件存在性、社团覆盖规则；模板/组件的 **Props 兼容性**由生成的 registry 类型断言在 `astro check` 中检查。
+3. 契约一致性：`validateSite(model)` 检查 type registry、模板/组件文件存在性与额外模板（`TEMPLATE_MISSING` / `TEMPLATE_UNKNOWN` / `TEMPLATE_NOT_OVERRIDABLE`）、社团覆盖规则；模板/组件的 **Props 兼容性**由生成的 registry 类型断言在 `astro check` 中检查。
 4. 归属一致性：`validateSite(model)` 检查跨社团引用、共享层引用方、私有目录归属。
 
 `Diagnostic` 带 `file`、`field`、`ref`、`line`、`suggestion`；错误阻断构建，警告不阻断。示例：
@@ -353,12 +369,12 @@ src/clubs/robotics/content/entries/activities/open-day.mdx:12
   MDX: <Hero> 的 prop "actions[0].to" 不是合法的 LinkTarget 字面量
 ```
 
-- preflight 由同一个 `loadSite`/`buildSiteModel`/`validateSite` 执行，位于内容 loader 或单一 integration hook；内容文件沿用 Astro 注册的 entry type 解析，**不引入第二套内容解析器**。`site/content/meta.yaml`、`types.yaml`、社团 `meta.yaml` 由 `site-files.ts` 用 `yaml` 包读取。
-- `pnpm validate`：`scripts/validate.ts` 调用 Astro `sync`，运行 loader 内的同一 preflight；`pnpm check`：registry 生成 → validate → `astro check`；`pnpm check:examples` 复用同一 preflight（示例始终参与校验）；`pnpm build`：先 preflight 再构建。Astro 配置钩子会在 `astro dev`/`sync`/`check`/`build` 前自动生成 registry。
+- preflight 在内容 loader 内调用 `analyzeSite`（归一化 + `validateSite`）；页面装配通过 `loadSite` → `buildSiteModel` 使用同一套 `SiteModel` 构建逻辑。内容文件沿用 Astro 注册的 entry type 解析，**不引入第二套内容解析器**。`site/content/meta.yaml`、`types.yaml`、社团 `meta.yaml` 由 `site-files.ts` 用 `yaml` 包读取。
+- `pnpm validate`：`scripts/validate.ts` 调用 Astro `sync`，运行 loader 内的同一 preflight；`pnpm check:examples` 是同一命令的别名（`scripts/validate.ts` → `astro sync`，复用同一 preflight；示例始终参与校验）；`pnpm check`：registry 生成 → validate → `astro check`；`pnpm build`：先 `pnpm check`（registry → preflight → `astro check`）再构建。Astro 配置钩子会在 `astro dev`/`sync`/`check`/`build` 前自动生成 registry。
 - `clubs/*/content/_examples/entries/` 与 `site/content/_examples/pages/` 复用同一 validator，但关闭路由生成；`_drafts`/`_archive` 不参与构建校验。
-- 测试：`SiteModel` / `validateSite` / `assemblePage` / `PathPolicy` / `AssetResolver` / MDX validator / `bindComponents` / registry 生成器 的单元测试；真实构建测试覆盖 2 社团、3 type、组件/模板覆盖、共享资源、外链图片、媒体/附件、SEO、示例、下划线资源排除与 base 路径。
+- 测试：`SiteModel` / `validateSite` / `assemblePage` / `PathPolicy` / `AssetResolver` / MDX validator / `bindComponents` / `time` / `meta` / `link-resolver` / registry 生成器 的单元测试，加上 `tests/loader-diagnostics.test.ts` 的 6 个真实 `astro sync` 诊断用例（含 `_examples` 同名异扩展名重复）与 `tests/loader-duplicates.test.ts` 的重复 id 测试；`tests/build-slice.test.ts` 的 15 个用例覆盖 2 社团、3 type、17 页（16 个仓库页 + `about` fixture）、组件/模板覆盖（通过可见类名而非测试钩子）、共享资源、外链图片、媒体/附件（附件静态 URL）、GFM 表格/脚注的渲染级断言、SEO 标题与 description 回退、导航省略空类型、示例/草稿/归档/下划线资源隔离、`about` 条目不能替换站点/社团 about 页、sitemap 的 `<loc>` 与页面 URL 集合交叉核对；`tests/build-base.test.ts` 覆盖 base 路径构建与缺失 registry 自动重建；`tests/site-model.test.ts` 覆盖 club 保留字 slug、`ENTRY_IDENTITY`、DST gap→`TIME_FORMAT`、fall-back 有效、未知字段拆分、成员头像大小写歧义等。当前共 151 个 Vitest 用例（16 个测试文件）；`tests/contracts.typecheck.ts` 的类型级契约负例由 `pnpm check`/`astro check` 验证。
 - 第一个实现里程碑是垂直切片：2 个社团、2 个 type、1 个 MDX 组件、1 个社团模板覆盖、1 个社团组件覆盖、1 个共享资源、1 个错误样例；先做三个 spike：动态模板 + Props 断言、MDX 注入 + AST、preflight 挂载点。当前实现已扩展到 3 个 type 与 12 个组件。
-- 技术基线锁定 `astro@7.5.8` + `@astrojs/mdx@8.2.1`；版本升级按契约变更处理。
+- 技术基线锁定 `astro@7.5.8` + `@astrojs/mdx@8.2.1` + `remark-gfm@4.0.1`；版本升级按契约变更处理。
 
 ## 10. 非目标与暂停项
 
@@ -385,9 +401,11 @@ src/clubs/robotics/content/entries/activities/open-day.mdx:12
 | 社团覆盖模板 | `clubs/{club}/templates/` 同名模板（不能是 `index`/`about` 站点页模板） | 内容、路由 |
 | 改 meta/type 展示 | `meta.yaml` / `types.yaml` | 契约、模板（除非新增字段） |
 
+新增条目的 `{id}` 必须在该社团内跨 type 唯一（`ENTRY_ID_COLLISION`）。站点模板目录是闭合的：新增/删除站点模板属于契约变更，需要同时更新 `TemplateContracts`、preflight 与 registry 生成器的必填/已知模板集合，不能只放文件。
+
 ## 12. 决策记录
 
-1. 目录/loader 是事实来源；`club`、`type`、`meta.slug` 由路径推导。
+1. 目录/loader 是事实来源；`club`、`type` 与默认 URL 段由路径推导，`meta.yaml` 不写 slug。
 2. 模板只接收 `PageContext`；站点页/社团页/列表页/条目页按 `kind` 分支。
 3. 可注入组件以全站契约为约束；社团专属组件只做模板内直接 import。
 4. MDX 使用受限子集，构建期做 AST 校验。
@@ -405,25 +423,49 @@ src/clubs/robotics/content/entries/activities/open-day.mdx:12
 16. Meta 分 site / type / club / entry-page 四层；theme/SEO 可继承；nav/members 不继承。
 17. 生成的 typed registry 负责模板/组件/覆盖的契约检查。
 
+2027-01-01 同步修订的补充决策（与上文同批确认）：
+
+18. 同一社团内条目 `id` 跨 type 唯一（`ENTRY_ID_COLLISION`）；`slug` 仍在 `(club, type)` 内查重。
+19. 站点页 frontmatter 用 `title`/`summary?`/`cover?`/`tags?`/`order?`/`slug?`/`theme?`/`seo?`；`description` 移除，`summary` 作为 SEO description 回退；路由固定，`slug` 只校验格式。
+20. MDX/Markdown 启用 GFM（表格、任务列表、删除线、autolink、脚注）；普通引用式链接/定义与 Markdown 图片仍禁止。
+21. site/club meta 的图片引用不计入共享内容引用方；共享非结构图片只被 meta 引用时按 0 个引用方报 `SHARED_UNUSED`。
+22. 导航中指向空 `(club, type)` 的 `type-list` 项自动省略；内容/组件中的显式链接保持严格。
+23. 生产模板/组件不含测试钩子与硬编码社团名（视觉类 `badge-robotics`/`activity-template--robotics` 除外，相关样式在 BaseLayout 全局样式中定义）；社团覆盖通过真实视觉 class/样式体现，测试用临时副本探针。
+24. `slug` 允许 Unicode 字母/数字与 `-`、`_`、`.`，首字符不能是 `.`/`_`，不静默 trim；club slug 保留 `about`/`sitemap.xml`/`robots.txt`（`index` 允许），type URL 段保留 `about`/`index`/`sitemap.xml`/`robots.txt`，type key 只保留 `index`；条目 id/slug 不保留；保留字检查在规范化之后。
+25. 结构资源按精确命名匹配；固定名/brand 按大小写不敏感的 stem 判同名歧义，`members/` 因成员 id 大小写敏感而按大小写敏感的 stem；逻辑名中的 `.` 按字面处理。
+26. 时间支持小数秒；DST gap 报错，fall-back 取较早时刻；附件经 `?url&no-inline` 输出为 `/_astro/...` 静态文件。
+27. 站点模板目录闭合（额外模板报 `TEMPLATE_UNKNOWN`）；loader 先基于原始 frontmatter 跑 preflight，再 `parseData`；`_examples` 同名不同扩展名也在 prepare 阶段报重复内容 id。
+28. sitemap 复用 `model.routes`；SEO 标题按页面类型去重；站点页 `summary` 作为 description 回退。
+29. 同一对象的多个未知字段拆成多条 `SCHEMA` 诊断，`field` 为各 key 本身（如 `description`、`extra`），不再拼成 `description.extra`。
+
 ## 13. 实现状态
 
-当前仓库实现了本文档的范围：
+当前仓库实现了本文档的范围，但当前 `src/**/content/` 下的社团、条目、站点页与资源全部是测试/演示用示例，不是生产内容；`astro.config.ts` 的 `site` 仍是占位域名 `https://example.com`，且没有 404 页面（部署项）。构建测试还会在临时副本中注入额外的示例、草稿、归档与探针内容，不修改仓库内容树。
 
 - 2 个社团：`robotics`、`photography`。
 - 3 个 type：`activity`（MDX）、`workshop`（MDX）、`gallery`（YAML）；`workshop` 通过 registry 能力接入，不修改路由/loader/解析器。
 - 12 个全站组件：`Hero`、`Card`、`Badge`、`Gallery`、`Image`、`Link`、`Timeline`、`MemberList`、`CodeBlock`、`CTA`、`Table`、`Tabs`。
-- 16 个静态页面 + `sitemap.xml` + `robots.txt`；robotics 覆盖 `Badge` 与 `club_activity` 模板；photography 使用全站实现。
-- MDX 注入、本地图片优化、外链图片、附件下载链接、视频链接、四层 meta、类型/模板/组件契约检查、preflight、草稿/下划线文件忽略、示例校验均已跑通。
-- 97 个 Vitest 用例；`tests/fixtures/invalid.mdx` 是错误样例；`pnpm check`、`pnpm build`、`pnpm test` 通过。构建测试在临时副本中加入仅测试用的 `debug-content` 探针、坏 `_secret/leak.png`、大写图片扩展名与 `_examples` 示例，并覆盖 base `/sub/` 的链接/SEO 输出和缺失 registry 的自动重建。
+- 16 个静态页面 + `sitemap.xml` + `robots.txt`（当前仓库内容；`tests/build-slice.test.ts` 在临时副本注入 `activities/about.mdx` 等 fixture 后断言 17 个应用页面，即 16 个仓库页 + 1 个 about fixture 页）；robotics 覆盖 `Badge` 与 `club_activity` 模板；photography 使用全站实现。覆盖通过真实视觉类体现：robotics 的 `Badge` 带 `badge-robotics` 类（不再追加“· 机器人社”文案），`club_activity` 覆盖在 `EventDetail` 外包裹 `activity-template--robotics` 类。
+- 生产模板/组件不含测试钩子或硬编码社团名（不写 `marker`/`overrideText`，不写 `data-template`/`data-template-override`/`data-badge`/`data-external`/`data-field` 等仅测试用 `data-*` 属性）；覆盖用视觉类 `badge-robotics`/`activity-template--robotics` 除外，相关样式在 `BaseLayout` 全局样式中定义。
+- MDX 注入（含 GFM 表格/任务列表/删除线/autolink/脚注）、本地图片优化、外链图片、附件静态下载链接、视频链接、四层 meta、类型/模板/组件契约检查、preflight、草稿/下划线文件忽略、示例校验、跨 type id 查重、club 保留字 slug、示例同名异扩展名重复 id、未知字段拆分诊断、成员头像大小写歧义、导航省略空类型、SEO 标题去重均已跑通。
+- 151 个 Vitest 用例（16 个测试文件）；`tests/fixtures/invalid.mdx` 是错误样例；`pnpm check`、`pnpm build`、`pnpm test` 通过（由 lead 集成验证）。`tests/build-slice.test.ts` 的 15 个用例在临时副本中加入仅测试用的 `debug-content` 探针、坏 `_secret/leak.png`、大写 `COVER2.PNG`、`_examples/pages`、`_archive`、`_drafts`、`about` 条目、空类型导航项与 GFM 表格/脚注，并断言产物无测试用 `data-*` 钩子、附件是 `/_astro/...` 静态文件、sitemap 的 `<loc>` 与页面 URL 集合一致；base `/sub/` 与缺失 registry 的自动重建在 `tests/build-base.test.ts` 中验证。`tests/loader-diagnostics.test.ts` 含 6 个真实 `astro sync` 用例（含 `_examples` 同名异扩展名重复），`tests/site-model.test.ts` 含保留字 club slug、DST gap→`TIME_FORMAT`、成员头像歧义等回归。
 
 实现注记：
 
-1. **内容集合与 loader**：一个 Astro content collection 同时承载 entries 与 site pages。自定义 loader 先解析内容文件（复用 Astro 注册的 `.md`/`.mdx`/`.yaml` entry type，不引入第二套内容 frontmatter/YAML 解析器），注入 `club`/`type` 或 `kind`/`page`，再调用 `parseData`。集合 schema 是 `entrySchema` 与 `sitePageSchema` 的联合，因此 `getCollection('content')` 得到类型化数据而不是 `any`。**路径始终是权威**：作者写下的冲突值不会被覆盖，由 `SiteModel` 报 `ENTRY_IDENTITY` / `ENTRY_FORBIDDEN_FIELD` / `SITE_PAGE_*`。loader 在写入 store 前检测重复 id（例如 `open-day.md` 与 `open-day.mdx`、`index.md` 与 `index.mdx`），避免后写覆盖前写。`_` 前缀文件和目录不进入内容与图片/附件索引。
-2. **preflight 挂载点**：preflight 在内容 loader 内执行；`pnpm validate` 运行 `scripts/validate.ts`，它调用 Astro `sync`，复用同一 loader。`loadSite` 从 `astro:config/server` 取项目根，与 loader 的 `config.root` 一致；build 中按 root 缓存模型，避免每个页面重复 `analyzeSite`。`validateSite(model)` 可对已构造的模型单独运行；`analyzeSite(input)` 只是归一化 + `validateSite(model)`。`clubs/*/content/_examples/entries/` 与 `site/content/_examples/pages/` 参与校验但不进入路由。
-3. **列表摘要资源与媒体**：`EntrySummary.cover`、`ClubSummary` 图片在装配层按归属 scope 解析为 `ResolvedImage`；条目详情还提供 `EntryMedia`（已解析的 videos/attachments）。模板视图接受 `ImageRef | ResolvedImage`，MDX 内容契约仍只接受 `ImageRef`。
+1. **内容集合与 loader**：一个 Astro content collection 同时承载 entries 与 site pages。自定义 loader 先读取内容文件原始 frontmatter/正文（复用 Astro 注册的 `.md`/`.mdx`/`.yaml` entry type，不引入第二套内容 frontmatter/YAML 解析器），注入 `club`/`type` 或 `kind`/`page`；**先基于原始 frontmatter 运行 `SiteModel`/preflight，全部通过后才调用 `parseData` 用集合联合 schema 校验并渲染，最后写 store**。因此缺失必填字段、未知字段、`ENTRY_FORBIDDEN_FIELD`、`SITE_PAGE_*` 等以带 `file`/`field` 的 `SCHEMA` 等诊断在 `parseData` 之前报出，而不是 Astro 的 `InvalidContentEntryDataError`；多个未知字段按 key 拆成多条 `SCHEMA` 诊断。集合 schema 是 `entrySchema` 与 `sitePageSchema` 的联合，因此 `getCollection('content')` 得到类型化数据而不是 `any`。**路径始终是权威**：作者写下的冲突值不会被覆盖，由 `SiteModel` 报 `ENTRY_IDENTITY` / `ENTRY_FORBIDDEN_FIELD` / `SITE_PAGE_*`。loader 在写入 store 前检测同一路径下重复 id（例如 `open-day.md` 与 `open-day.mdx`、`index.md` 与 `index.mdx`，`_examples` 同样参与检查）；跨 type 的同名条目 id 由 `SiteModel` 报 `ENTRY_ID_COLLISION`。`_` 前缀文件和目录不进入内容与图片/附件索引。
+2. **preflight 挂载点**：preflight 在内容 loader 内执行；`pnpm validate` 运行 `scripts/validate.ts`，它调用 Astro `sync`，复用同一 loader；`pnpm check:examples` 是同一命令的别名。`loadSite` 从 `astro:config/server` 取项目根，与 loader 的 `config.root` 一致；build 中按 root 缓存模型，避免每个页面重复 `analyzeSite`。`validateSite(model)` 可对已构造的模型单独运行；`analyzeSite(input)` 只是归一化 + `validateSite(model)`。`clubs/*/content/_examples/entries/` 与 `site/content/_examples/pages/` 参与校验但不进入路由。
+3. **列表摘要资源与媒体**：`EntrySummary.cover`、`ClubSummary` 图片在装配层按归属 scope 解析为 `ResolvedImage`；条目详情还提供 `EntryMedia`（已解析的 videos/attachments），附件 URL 来自 `asset-url-index` 的 `?url&no-inline` 构建期静态文件（`/_astro/...`）。模板视图接受 `ImageRef | ResolvedImage`，MDX 内容契约仍只接受 `ImageRef`。
 4. **组件边界**：`Image` 是 `src`/`alt`（及可选 `width`/`height`）边界组件；其他组件的 `cover`/`images`/`avatar` 使用 `ImageRef`，`to` 使用 `LinkTarget`。纯组件只接收 resolved 值。
-5. **资源与结构**：资源 key 使用 `entry:`/`club:`/`site:` 作用域前缀；条目 id 保留文件名原始形式；slug 使用归一化结果；`_` 图片/附件在 Vite glob 中排除；本地图片缺少 Vite metadata 时报错。结构资源（`logo.*`、`banner.*`、`default-cover.*`、`members/*`、站点 `brand/*`）检查格式、大小和同名多扩展名冲突；`members/{id}.*` 在 `meta.members[].avatar` 缺省时自动绑定；`brand/icon.*` 自动作为 favicon。图片索引同时匹配全小写/全大写扩展名，混合大小写在 preflight 报错。
-6. **生成 registry**：Astro 配置钩子在配置阶段生成 `src/generated/registry.ts`，CLI `pnpm generate:registry` 复用同一函数；文件内容未变化时不写入。registry 对模板/组件做**双向**兼容检查；`tests/contracts.typecheck.ts` 覆盖收窄可选 prop、额外必填 prop、缺必填 prop 等负例；`TemplateContracts` 的详情/列表模板键由 type registry 自动派生。
-7. **版本**：`astro@7.5.8` + `@astrojs/mdx@8.2.1`，依赖精确锁定在 `package.json`。
+5. **资源与结构**：资源 key 使用 `entry:`/`club:`/`site:` 作用域前缀；条目 id 保留文件名原始形式并在社团内跨 type 唯一；slug 使用归一化结果；`_` 图片/附件在 Vite glob 中排除；本地图片缺少 Vite metadata 时报 `ASSET_IMAGE_METADATA`。结构资源按精确规则匹配：`logo.*`/`banner.*`/`default-cover.*` 为精确基名 + 单扩展名（`logo.old.png` 不是结构资源），`members/{id}.*` 以最后一个点分扩展名并按 id 精确绑定（`members/foo.bar.png` 不绑定 `foo`），站点 `brand/` 前缀大小写不敏感且 `brand/icon.*` 作为 favicon；结构资源检查格式、大小和同名歧义（`STRUCTURAL_AMBIGUOUS`）：固定名/brand 按大小写不敏感的 stem 分组，`members/` 因成员 id 大小写敏感而保持 stem 大小写。`members/{id}.*` 在 `meta.members[].avatar` 缺省时自动绑定。图片索引同时匹配全小写/全大写扩展名；被引用的混合大小写内容图报 `ASSET_IMAGE_EXTENSION_CASE`，结构资源混合大小写报 `STRUCTURAL_IMAGE_FORMAT`。site/club meta 的 `seo.ogImage`/`members[].avatar` 只校验、不计入共享内容引用方。逻辑名中的点按字面处理（`photo..png` 合法，`../x` 报 `ASSET_NOT_FOUND`）。club slug 保留 `about`/`sitemap.xml`/`robots.txt`（`index` 允许），type URL 段保留 `about`/`index`/`sitemap.xml`/`robots.txt`；条目 id/slug 不保留，可叫 `sitemap.xml`/`robots.txt`。
+6. **生成 registry**：Astro 配置钩子在配置阶段生成 `src/generated/registry.ts`，CLI `pnpm generate:registry` 复用同一函数；文件内容未变化时不写入。站点模板集闭合：`src/site/templates/` 中契约之外的模板在生成阶段与 preflight（`TEMPLATE_UNKNOWN`）都会被拒绝。生成标识符对 Unicode/含符号社团名去重，保证导入名唯一且重复生成幂等。registry 对模板/组件做**双向**兼容检查；`tests/contracts.typecheck.ts` 覆盖收窄可选 prop、额外必填 prop、缺必填 prop 等负例；`TemplateContracts` 的详情/列表模板键由 type registry 自动派生。
+7. **版本**：`astro@7.5.8` + `@astrojs/mdx@8.2.1` + `remark-gfm@4.0.1`，依赖精确锁定在 `package.json`。
+
+已知边界（不在本轮修复范围）：
+
+- 没有 404 页面（`src/pages/404.astro` 不存在，部署项）。
+- 构建产物 `_astro/` 中同时存在原图与优化图；页面只引用优化后的图片（favicon 使用原图），未被引用的原图未清理。
+- 使用 `ClubLayout` 且页面内再渲染 `Hero` 的页面（社团主页、类型列表、条目详情）会输出两个 `<h1>`。
+- SEO description 复用页面/条目摘要或站点/社团简介，可能与页面可见摘要/简介重复；未拆分独立 SEO 文案。
+- `site` 仍是占位域名 `https://example.com`，canonical、`og:image` 与 sitemap 使用该域名；部署前需配置真实站点。
 
 扩展 type 的流程：契约分支 + registry 项（含能力） + `types.yaml` 展示项 + 详情/列表模板；路由、loader、解析与 `TemplateContracts` 不需要改动。

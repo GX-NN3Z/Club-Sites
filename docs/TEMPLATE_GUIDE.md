@@ -20,10 +20,11 @@ const { Hero, Timeline, Gallery } = components;
 
 - `entry` 按 type 自动收窄；`content` 是装配层预渲染的 MDX；`media` 是已解析的视频/附件；`components` 是已绑定资源/链接解析器的同一张组件表。
 - 模板不查询集合、不读路由参数、不拼物理路径、不调用 `render`。
-- 模板名与契约在 `schemas/template-props.ts` 的 `TemplateContracts` 中；站点页/社团页/type 列表/条目详情模板的键由 type registry 自动派生，新增 type 不需要手改 `TemplateContracts`。
+- 模板名与契约在 `schemas/template-props.ts` 的 `TemplateContracts` 中；`index`/`about`/`club_index`/`club_about` 是固定的站点页/社团页模板键，各 type 的详情/列表模板键由 type registry 自动派生（新增 type 不需要手改 `TemplateContracts`）。
 - 社团覆盖：在 `clubs/{club}/templates/{同名}.astro` 放同名模板，Props 仍使用同一契约；`index`/`about` 是站点页模板，不允许社团覆盖。
 - 新增 type：契约分支 + `content-types.ts` registry 项（含能力） + `types.yaml` 展示项 + 详情/列表模板；路由、loader、解析器不改。
-- 生成的 `src/generated/registry.ts` 会断言模板 Props 满足契约；缺失模板会生成失败。
+- 生成的 `src/generated/registry.ts` 会断言模板 Props 满足契约；缺失模板会生成失败；`src/site/templates/` 中契约之外的额外模板会被 preflight（`TEMPLATE_UNKNOWN`）与 registry 生成阶段拒绝，社团模板也不能新增未知模板名。
+- **不要在模板里写测试钩子**：生产模板/组件不要放 `marker`、`overrideText`、`data-template`、`data-template-override`、`data-badge`、`data-external`、`data-field` 等仅用于测试的标记，也不要硬编码某个社团的名字或测试文案。覆盖差异通过真实可见的 class/样式/结构表达（例如 robotics 的 `club_activity` 覆盖在 `EventDetail` 外包裹 `.activity-template--robotics`；`Badge` 覆盖输出 `.badge-robotics`；相关样式在 `BaseLayout` 全局样式中定义）；测试断言可见内容/类名，或在临时副本里注入探针。
 
 ## 页面数据
 
@@ -34,4 +35,7 @@ const { Hero, Timeline, Gallery } = components;
 - 条目详情：`entry` + 可选 `content` + `media`；gallery 没有正文。
 - 列表的 `EntrySummary.cover` 已由装配层解析为 `ResolvedImage`；模板可直接传给 `Card`/`Hero`。条目详情仍可传原始 `ImageRef`，由绑定组件解析。
 - `EntrySummary.startAt` 保留原始值，`startAtLabel` 是已按站点时区格式化的展示文案；模板直接使用 `startAtLabel`。
-- 类型列表的 `data.meta.intro` 用作副标题/SEO 描述，`data.meta.listIntro` 用作列表说明。
+- 类型列表的 `data.meta.intro` 用作副标题，并优先作为 SEO 描述（缺省回退 `data.meta.listIntro`）；`data.meta.listIntro` 用作列表说明。
+- 导航：`site.nav` 与 `club.nav` 已由装配层解析成 `{ label, href }`；指向没有已发布条目的 `(club, type)` 的 `type-list` 项会被自动省略，模板只需遍历，不要再自行解析或补链接。
+- SEO：`seo` 已按 site → club → entry/page 解析好（`title`、`description`、`ogImageUrl`、`noindex`），布局直接消费。默认标题为站点页 `{title} · {站点名}`、社团主页 `{club.name} · {站点名}`、社团 about `关于 {club.name} · {站点名}`、类型列表 `{club.name}{data.meta.label} · {站点名}`、条目 `{entry.title} · {站点名}`。
+- 站点页 frontmatter 的 `title`/`summary` 已折算进 `seo`；`cover`/`tags`/`order`/`slug` 当前不进入模板上下文（只接受并校验，`slug` 不改变路由）。站点页正文仍通过 `content` 渲染。

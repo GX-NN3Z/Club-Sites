@@ -5,7 +5,7 @@
 - **内容契约**（`src/schemas/component-props.ts`）：MDX 与模板写的 props，例如 `cover: ImageRef`、`to: LinkTarget`、`images: ImageRef[]`。
 - **resolved 契约**：纯组件实现接收的值，例如 `cover: ResolvedImage`、`to: string`。它是内容契约的机械视图；不单独手写。
 
-绑定层 `bindComponents` 把内容表转成每页的 `BoundComponents`；模板和 MDX 使用同一张表。`tests/bind-components.test.ts` 直接验证 `ImageRef`/`LinkTarget` 的绑定和 `Image` 尺寸透传。
+绑定层 `bindComponents({ components, assets, urls })` 把内容表转成每页的 `BoundComponents`（`assets` 是 `AssetResolverPort`，`urls` 是 `LinkResolverPort`）；模板和 MDX 使用同一张表。`tests/bind-components.test.ts` 直接验证 `ImageRef`/`LinkTarget` 的绑定和 `Image` 尺寸透传。
 
 ## 新增全站组件
 
@@ -19,11 +19,17 @@
 - **专属**：新名称可以放在 `clubs/{club}/components/`，但**不进组件表、不进 MDX**，只能被该社团模板直接 import。
 - 覆盖只能换视觉/交互/可选默认值；不能删必填 prop、改类型或改语义。
 
+## 生产组件不要留测试钩子
+
+- 不要写仅用于测试/演示的 `data-*` 属性（如 `data-badge`、`data-external`、`data-gallery`、`data-timeline`、`data-tabs`、`data-code-block`、`data-cta`、`data-layout`、`data-table`、`data-field`、`data-template`、`data-template-override`），也不要硬编码社团名或测试文案（例如在 `Badge` 里追加“· 机器人社”）。
+- 社团覆盖通过真实可见的 class 与样式体现：robotics 的 `Badge` 覆盖输出 `badge-robotics` 类，robotics 的 `club_activity` 覆盖在 `EventDetail` 外层使用 `activity-template--robotics` 类；相关样式在 `BaseLayout` 全局样式中定义。测试断言这些可见类名/文案，或在构建测试的临时副本里注入探针，而不是依赖生产代码里的标记。
+- 组件自身的语义 class（如 `badge`、`gallery`、`card`）可以保留；不要把它们当作测试钩子。
+
 ## 内建边界组件
 
 - `<Image>`：内容 props 为 `src`、`alt`、`caption?`、`width?`、`height?`；绑定层归一化为 `ImageRef` 并解析。
 - `<Link>`：内容 props 为 `to: LinkTarget`；绑定层解析为 URL。
-- `Card` / `Hero` / `CTA`：跳转使用 `to: LinkTarget`，不是原始路径。
+- `Card` / `CTA` 的 `to` 与 `Hero` 的 `actions[].to` 使用 `LinkTarget`，不是原始路径。
 - 图片策略：`cover`/`images` 使用 `ImageRef`；本地图走 Astro 图片优化；外链走 `<img>`。
 
 ## 组件清单
@@ -35,4 +41,4 @@
 - `Table`：`{ headers, rows, caption? }`，单元格为字符串。
 - `Tabs`：`{ tabs: { label, content }[] }`，无脚本降级为 `<details>`。
 
-所有组件 props 必须是字面量；`to` 使用 `LinkTarget`，图片使用 `ImageRef`，未知字段会被严格对象 schema 拒绝。
+所有组件 props 必须是字面量；跳转相关字段（`to` 或 `actions[].to`）使用 `LinkTarget`，图片使用 `ImageRef`，未知字段会被严格对象 schema 拒绝。
