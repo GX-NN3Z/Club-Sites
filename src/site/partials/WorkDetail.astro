@@ -1,0 +1,227 @@
+---
+import ImageView from '../components/Image.astro';
+import EntryByline from './EntryByline.astro';
+import { entryCredit } from './entry-credits';
+import type { Workshop } from '../../schemas/entries';
+import type { BoundComponents, ComponentContentContracts } from '../../schemas/component-props';
+import type { ClubView, EntryMedia, MdxContent } from '../../schemas/template-props';
+
+interface Props {
+  entry: Workshop;
+  media: EntryMedia;
+  club: ClubView;
+  components: BoundComponents;
+  content?: MdxContent;
+  actions?: ComponentContentContracts['Hero']['actions'];
+}
+
+const { entry, media, club, components, content: Content, actions = [] } = Astro.props;
+const { Gallery, Badge } = components;
+const credit = entryCredit({ authors: entry.authors, clubName: club.name });
+const cover = entry.cover ?? club.defaultCover;
+const galleryImages = (entry.images ?? []).filter((image) => image.src !== cover?.src);
+---
+
+<article class="work">
+  <header class:list={['work__header', { 'work__header--no-cover': !cover }]}>
+    <div class="work__intro">
+      <h1>{entry.title}</h1>
+      {entry.summary && <p class="work__summary">{entry.summary}</p>}
+      <EntryByline credit={credit} />
+      {entry.tags && entry.tags.length > 0 && (
+        <p class="tags">
+          {entry.tags.map((tag) => (
+            <Badge text={tag} />
+          ))}
+        </p>
+      )}
+    </div>
+
+    {cover && (
+      <div class="work__cover">
+        <components.Image src={cover.src} alt={cover.alt} caption={cover.caption} />
+      </div>
+    )}
+  </header>
+
+  {Content && (
+    <div class="prose work__prose">
+      <Content components={components} />
+    </div>
+  )}
+
+  {galleryImages.length > 0 && (
+    <section class="work__section">
+      <h2>作品图片</h2>
+      <Gallery images={galleryImages} columns={Math.min(galleryImages.length, 3)} />
+    </section>
+  )}
+
+  {media.videos.length > 0 && (
+    <section class="work__section">
+      <h2>视频</h2>
+      <ul class="media-list">
+        {media.videos.map((video) => (
+          <li class="media-list__item">
+            {video.poster && (
+              <div class="media-list__poster">
+                <ImageView image={video.poster} />
+              </div>
+            )}
+            <a href={video.src} rel="noreferrer">
+              {video.title ?? '观看视频'}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+
+  {media.attachments.length > 0 && (
+    <section class="work__section">
+      <h2>附件</h2>
+      <ul class="media-list">
+        {media.attachments.map((file) => (
+          <li class="media-list__item">
+            <a href={file.src} download>
+              {file.label ?? '下载附件'}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+
+  {actions.length > 0 && (
+    <nav class="work__actions" aria-label="页面动作">
+      {actions.map((action) => (
+        <components.Link to={action.to}>{action.label}</components.Link>
+      ))}
+    </nav>
+  )}
+</article>
+
+<style is:global>
+  .work {
+    display: grid;
+    gap: clamp(1.75rem, 4vw, 3rem);
+  }
+
+  .work__header {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(12rem, 0.9fr);
+    gap: clamp(1.5rem, 4vw, 3rem);
+    align-items: end;
+    padding-bottom: clamp(1.25rem, 3vw, 2rem);
+    border-bottom: 2px solid var(--color-text);
+  }
+
+  .work__header--no-cover {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .work__intro {
+    display: grid;
+    gap: 0.6rem;
+    align-content: end;
+    min-width: 0;
+  }
+
+  .work__intro h1 {
+    margin: 0;
+    font-size: clamp(2.4rem, 5.5vw, 4.5rem);
+  }
+
+  .work__summary {
+    max-width: 46ch;
+    margin: 0;
+    color: var(--color-muted);
+    font-size: clamp(1.05rem, 1.6vw, 1.25rem);
+  }
+
+  .work__intro .tags {
+    margin-bottom: 0;
+  }
+
+  .work__intro p.entry-byline {
+    color: var(--color-text);
+    font-weight: 500;
+  }
+
+  .work__cover {
+    min-width: 0;
+  }
+
+  .work__cover .image-figure {
+    margin: 0;
+  }
+
+  .work__cover .image-figure img {
+    width: 100%;
+    border: 2px solid var(--color-text);
+    border-radius: var(--radius-sticker);
+    box-shadow: var(--sticker-shadow);
+    transform: rotate(1deg);
+  }
+
+  .work__cover figcaption {
+    margin-top: 0.6rem;
+    color: var(--color-muted);
+    font-size: 0.85rem;
+  }
+
+  .work__prose {
+    max-width: var(--reading-width);
+  }
+
+  .work__section {
+    display: grid;
+    gap: 0.9rem;
+  }
+
+  .work__section > h2 {
+    margin: 0;
+  }
+
+  .work__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .media-list {
+    display: grid;
+    gap: 0.6rem;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .media-list__item {
+    display: grid;
+    gap: 0.5rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .media-list__poster {
+    max-width: 20rem;
+  }
+
+  .media-list__poster .image-figure {
+    margin: 0;
+  }
+
+  @media (max-width: 760px) {
+    .work__header {
+      grid-template-columns: 1fr;
+      align-items: start;
+    }
+
+    .work__cover {
+      order: -1;
+    }
+  }
+</style>

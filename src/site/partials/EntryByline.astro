@@ -1,0 +1,27 @@
+---
+import type { EntryCredit } from './entry-credits';
+
+interface Props {
+  credit: EntryCredit;
+}
+
+const { credit } = Astro.props;
+---
+
+<p class="entry-byline">
+  {credit.label && <span class="entry-byline__label">{credit.label}：</span>}
+  {credit.names.join('、')}
+</p>
+
+<style>
+  .entry-byline {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 0.86rem;
+    line-height: 1.5;
+  }
+
+  .entry-byline__label {
+    font-weight: 500;
+  }
+</style>

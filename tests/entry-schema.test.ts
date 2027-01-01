@@ -36,14 +36,62 @@ describe('entrySchema', () => {
     expect(entrySchema.safeParse({ ...activity, type: 'hackathon' }).success).toBe(false);
   });
 
-  it('accepts a valid workshop and timed fields shared with activity', () => {
+  it('still requires startAt for activity entries', () => {
+    const { startAt: _startAt, ...withoutStart } = activity;
+    expect(entrySchema.safeParse(withoutStart).success).toBe(false);
+  });
+
+  it('accepts authors on activity and workshop entries', () => {
+    expect(entrySchema.safeParse({ ...activity, authors: ['爱丽丝', '鲍勃'] }).success).toBe(true);
     expect(
       entrySchema.safeParse({
-        ...activity,
-        title: '固件工作坊',
+        title: '文创徽章',
+        summary: '成员设计的金属徽章',
+        club: 'robotics',
         type: 'workshop',
+        tags: ['文创'],
+        order: 1,
+        authors: ['爱丽丝'],
+        cover: { src: 'club:logo.png', alt: '文创封面' },
       }).success,
     ).toBe(true);
+  });
+
+  it('rejects event fields on workshop entries', () => {
+    const base = {
+      title: '文创徽章',
+      club: 'robotics',
+      type: 'workshop',
+    };
+    const eventFields: [string, unknown][] = [
+      ['startAt', '2027-03-01T14:00:00+08:00'],
+      ['endAt', '2027-03-01T16:00:00+08:00'],
+      ['duration', '2 小时'],
+      ['location', '科技楼'],
+      ['online', true],
+      ['mapLink', 'https://example.com/map'],
+      ['hosts', ['社团']],
+      ['mentors', ['导师']],
+      ['participants', ['成员']],
+    ];
+    for (const [field, value] of eventFields) {
+      expect(
+        entrySchema.safeParse({ ...base, [field]: value }).success,
+        `workshop 不应接受事件字段 ${field}`,
+      ).toBe(false);
+    }
+  });
+
+  it('keeps authors limited to activity and workshop', () => {
+    expect(
+      entrySchema.safeParse({
+        title: '图集',
+        club: 'robotics',
+        type: 'gallery',
+        images: [{ src: 'https://example.com/a.png', alt: 'A' }],
+        authors: ['爱丽丝'],
+      }).success,
+    ).toBe(false);
   });
 
   it('requires at least one gallery image', () => {
@@ -77,16 +125,12 @@ describe('sitePageSchema', () => {
   });
 
   it('rejects the removed description field', () => {
-    expect(
-      sitePageSchema.safeParse({ ...page, description: '旧字段' }).success,
-    ).toBe(false);
+    expect(sitePageSchema.safeParse({ ...page, description: '旧字段' }).success).toBe(false);
   });
 
   it('rejects a negative or fractional order and a cover without alt', () => {
     expect(sitePageSchema.safeParse({ ...page, order: -1 }).success).toBe(false);
     expect(sitePageSchema.safeParse({ ...page, order: 1.5 }).success).toBe(false);
-    expect(
-      sitePageSchema.safeParse({ ...page, cover: { src: 'site:a.png' } }).success,
-    ).toBe(false);
+    expect(sitePageSchema.safeParse({ ...page, cover: { src: 'site:a.png' } }).success).toBe(false);
   });
 });

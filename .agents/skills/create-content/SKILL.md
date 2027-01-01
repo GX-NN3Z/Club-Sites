@@ -1,7 +1,7 @@
 ---
 name: create-content
 description: 在 club-site 中按 type 创建或修改条目与条目私有资源，包括把用户给的原文/素材转成合规条目；不改契约、模板、组件、共享资源或维护者页面。
-whenToUse: 用户要新增/修改 activity、workshop、gallery 等条目，或提供一篇原文/素材要求转成站点内容，或需要整理条目 frontmatter、正文、图片/附件时。
+whenToUse: 用户要新增/修改 activity、workshop（文创）、gallery 等条目，或提供一篇原文/素材要求转成站点内容，或需要整理条目 frontmatter、正文、图片/附件时。
 ---
 
 # 创建与修改条目
@@ -25,11 +25,11 @@ whenToUse: 用户要新增/修改 activity、workshop、gallery 等条目，或�
 
 ## 文件放置与格式
 
-| type       | 目录                                           | 条目格式                                            | 正文                     |
-| ---------- | ---------------------------------------------- | --------------------------------------------------- | ------------------------ |
-| `activity` | `src/clubs/{club}/content/entries/activities/` | `.mdx`（或纯 Markdown `.md`）                       | 有；可注入组件（`.mdx`） |
-| `workshop` | `src/clubs/{club}/content/entries/workshops/`  | `.mdx`（或纯 Markdown `.md`）                       | 有；可注入组件（`.mdx`） |
-| `gallery`  | `src/clubs/{club}/content/entries/galleries/`  | `.yaml`（loader 也接受 `.yml`，项目约定用 `.yaml`） | 无                       |
+| type               | 目录                                           | 条目格式                                            | 正文                     |
+| ------------------ | ---------------------------------------------- | --------------------------------------------------- | ------------------------ |
+| `activity`         | `src/clubs/{club}/content/entries/activities/` | `.mdx`（或纯 Markdown `.md`）                       | 有；可注入组件（`.mdx`） |
+| `workshop`（文创） | `src/clubs/{club}/content/entries/workshops/`  | `.mdx`（或纯 Markdown `.md`）                       | 有；可注入组件（`.mdx`） |
+| `gallery`          | `src/clubs/{club}/content/entries/galleries/`  | `.yaml`（loader 也接受 `.yml`，项目约定用 `.yaml`） | 无                       |
 
 - 文件 id 是文件名去掉扩展名，保留大小写；条目私有资源目录是 `content/assets/entries/{id}/`，用**同一个 id**，不用 slug。
 - 同一路径下不能同时有同名不同扩展名（如 `open-day.md` 与 `open-day.mdx`）；loader 会在 prepare 阶段报重复内容 id。
@@ -62,7 +62,11 @@ whenToUse: 用户要新增/修改 activity、workshop、gallery 等条目，或�
 | `slug`          | 可选 URL 段覆盖（规则见上）                                                 |
 | `theme` / `seo` | 可选覆盖；`seo` 含 `title`、`description`、`ogImage`、`noindex`             |
 
-事件字段（`activity`/`workshop` 共用 `eventFields`）：
+作者字段（`activity`/`workshop` 共用 `authors?`）：
+
+- `authors?`：自由文本数组，展示作品/活动作者；详情页按 `authors`（标签“作者”）→ `hosts`（标签“主持”）→ 社团名回退（空白项忽略、空数组视为缺失）；列表摘要只显示 `authors` 或社团名。`workshop` 没有 `hosts`，回退社团名。
+
+活动字段（仅 `activity` 使用 `eventFields`；`workshop`（文创）**没有**这些字段）：
 
 - `startAt`：必填，活动开始时间；
 - `endAt?`：可选，必须晚于 `startAt`；
@@ -76,7 +80,7 @@ whenToUse: 用户要新增/修改 activity、workshop、gallery 等条目，或�
 type 专属：
 
 - `activity`：公共字段 + 事件字段 + `milestones?`。
-- `workshop`：公共字段 + 事件字段；**没有** `milestones`。
+- `workshop`（文创）：公共字段 + `authors?` + MDX 正文；**没有**时间/地点/主办等活动字段（写 `startAt`、`location`、`hosts` 等会被 strict schema 报 `SCHEMA`），也没有 `milestones`；不参与“最新”与 upcoming/recentPast。
 - `gallery`：公共字段 + 必填 `images`（至少 1 张）；没有正文，也没有事件字段。
 
 禁止/注意：
@@ -88,18 +92,20 @@ type 专属：
 
 ### 示例
 
-`activity`（`src/clubs/robotics/content/entries/activities/open-day.mdx` 的精简写法）：
+`activity`（`src/clubs/{club}/content/entries/activities/open-day.mdx` 的精简写法）：
 
 ```mdx
 ---
-title: 机器人开放日
-summary: 一次面向全校的机器人演示与动手体验。
+title: 社团开放日
+summary: 一次面向全校的社团演示与动手体验。
 cover:
   src: cover.png
-  alt: 机器人开放日海报
+  alt: 社团开放日海报
 startAt: '2027-03-01T14:00:00+08:00'
 endAt: '2027-03-01T16:00:00+08:00'
 location: 创客空间
+authors:
+  - 爱丽丝
 order: 1
 ---
 
@@ -108,16 +114,35 @@ order: 1
 正文使用允许的 Markdown/GFM 与注入组件。
 ```
 
-`gallery`（`src/clubs/robotics/content/entries/galleries/robot-gallery.yaml` 的精简写法）：
+`gallery`（`src/clubs/{club}/content/entries/galleries/open-day-gallery.yaml` 的精简写法）：
 
 ```yaml
-title: 机器人活动图集
+title: 社团活动图集
 summary: 开放日与日常社团活动的记录。
 order: 2
 images:
   - src: gallery/local.png
-    alt: 机器人社团活动照片
+    alt: 社团活动照片
     caption: 社团活动记录
+```
+
+`workshop`（文创，`src/clubs/{club}/content/entries/workshops/postcard-set.mdx` 的精简写法）：
+
+```mdx
+---
+title: 状态机明信片
+summary: 把课堂上的状态机画成一套明信片与贴纸。
+cover:
+  src: cover.png
+  alt: 明信片封面
+authors:
+  - 爱丽丝
+order: 2
+---
+
+## 创作说明
+
+正文使用允许的 Markdown/GFM 与注入组件。
 ```
 
 ## 正文规则
@@ -127,7 +152,8 @@ images:
 - 标准 Markdown/GFM：表格、任务列表、删除线、autolink（裸 URL 自动成链接）、脚注（`[^id]` + `[^id]: ...`）。
 - 外部的 inline Markdown 链接，例如 `[文字](https://example.com)`。
 - 注入组件（以 `docs/COMPONENT_GUIDE.md` 与 `component-props.ts` 为准）：`<Image>`、`<Gallery>`、`<Link>`、`<Badge>`、`<Hero>`、`<Card>`、`<Timeline>`、`<MemberList>`、`<CTA>`、`<CodeBlock>`、`<Table>`、`<Tabs>`；props 必须是字面量。
-- 句内组件，如 `<Image src="cover.png" alt="活动现场" />`（本地裸名只查当前条目私有资源；外链只接受 `https://`），以及 `<Link to={{ to: 'entry', type: 'gallery', id: 'robot-gallery' }}>查看图库</Link>`。
+- 句内组件，如 `<Image src="cover.png" alt="活动现场" />`（本地裸名只查当前条目私有资源；外链只接受 `https://`），以及 `<Link to={{ to: 'entry', type: 'gallery', id: 'open-day-gallery' }}>查看图库</Link>`。
+- 图库是 YAML、没有正文，不能在图库内写链接；在活动/文创正文用 `<Link>` 指向图库，实现内容互链（测试夹具中的 `open-day.mdx`/`firmware-lab.mdx` 都指向 `robot-gallery`）。
 
 禁止：
 
@@ -186,9 +212,9 @@ images:
 ### 转换步骤
 
 1. **确定目标**：确认社团、type、是否发布、是新建还是修改现有条目；type 不存在就找维护者，不要自建目录。
-2. **提取事实**：标题、摘要、时间、地点、人员、流程/里程碑、链接、图片及其说明。原文没有的字段保持缺失并询问，不补“看起来合理”的日期、人名、数字、地点、引语或图片描述。
+2. **提取事实**：标题、摘要、作者/人员、时间、地点、流程/里程碑（活动）、创作说明（文创）、链接、图片及其说明。原文没有的字段保持缺失并询问，不补“看起来合理”的日期、人名、数字、地点、引语或图片描述。
 3. **选 id/slug**：id 可从现有文件名/标题生成，遵守 slug 规则并在社团内跨 type 唯一；不要覆盖已有 id。URL 需要保持稳定时保留 id、只改 slug。
-4. **写 frontmatter**：按上面字段表映射；`title`/`startAt` 等必填字段缺失时停在草稿/询问，不要用占位日期/标题发布。`summary` 可从原文提炼，但不得加入原文没有的事实。
+4. **写 frontmatter**：按上面字段表映射；`title`（以及 `activity` 的 `startAt`）等必填字段缺失时停在草稿/询问，不要用占位日期/标题发布。`summary` 可从原文提炼，但不得加入原文没有的事实。
 5. **转换正文**：把原文的 H1 降为 `##`，保持标题层级不跳级；把 Markdown 图片转为私有资源 + `<Image>` 或 frontmatter `images`；把站内链接改为 `<Link to={...}>`；外链保留为 inline Markdown 或 `<Link>`；HTML/脚本/iframe 等不允许的内容改为允许的 Markdown/组件或删除，并向用户说明。
 6. **落资源**：下载/优化需要的图片到 `assets/entries/{id}/`，用 webp/avif/svg（或符合 Git 策略的格式），写 alt；需要共享资源/附件/外部视频时按规则处理或找维护者。不要猜图片内容写 alt。
 7. **不编造**：保留原文的姓名、角色、数字、引语、时间、地点和因果关系；不做无依据的扩写、营销化夸张或“补全”。原文有歧义/缺失时列出问题，不静默决定。
@@ -198,7 +224,7 @@ images:
 
 ### 人工核对清单（交付时明确列出）
 
-- 日期、时间、时区、年份、时长与 `endAt - startAt` 是否一致；
+- 日期、时间、时区、年份、时长与 `endAt - startAt` 是否一致（`activity` 适用；`workshop` 文创没有时间字段）；
 - 人名、角色、主办/指导/参与人员是否准确；
 - 地点、线上信息、`mapLink`、外链与附件是否可访问；
 - 图片内容、alt、版权/授权与隐私（是否可公开、是否需打码/移除）；

@@ -4,7 +4,76 @@ import type { ResolvedGalleryProps } from '../../schemas/component-props';
 
 type Props = ResolvedGalleryProps;
 const { images, columns = 3 } = Astro.props;
+const cols = Math.max(1, Math.trunc(columns));
+const style = `--gallery-columns:${cols};--gallery-columns-compact:${Math.min(cols, 2)};--gallery-columns-narrow:1`;
 ---
-<div class="gallery" style={`--gallery-columns:${columns}`}>
-  {images.map((image) => <Image image={image} caption={image.caption} />)}
+
+<div class="gallery" style={style}>
+  {images.map((image) => {
+    const fullSize = typeof image.src === 'string' ? image.src : image.src.src;
+    return (
+      <a class="gallery__link" href={fullSize} target="_blank" rel="noopener">
+        <Image image={image} caption={image.caption} />
+      </a>
+    );
+  })}
+  <dialog class="gallery__dialog" aria-label="图片预览">
+    <div class="gallery__dialog-body">
+      <button type="button" class="gallery__close" aria-label="关闭图片预览">
+        <span aria-hidden="true">×</span>
+      </button>
+      <figure class="gallery__preview">
+        <img class="gallery__preview-image" alt="" decoding="async" />
+        <figcaption class="gallery__preview-caption" hidden></figcaption>
+      </figure>
+    </div>
+  </dialog>
 </div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('.gallery').forEach((gallery) => {
+    const dialog = gallery.querySelector<HTMLDialogElement>(':scope > .gallery__dialog');
+    // Without native dialog support the links keep their no-JS behaviour.
+    if (!dialog || typeof dialog.showModal !== 'function') return;
+
+    const previewImage = dialog.querySelector<HTMLImageElement>('.gallery__preview-image');
+    const previewCaption = dialog.querySelector<HTMLElement>('.gallery__preview-caption');
+    const closeButton = dialog.querySelector<HTMLButtonElement>('.gallery__close');
+    if (!previewImage || !previewCaption || !closeButton) return;
+
+    const openPreview = (link: HTMLAnchorElement) => {
+      const image = link.querySelector<HTMLImageElement>('img');
+      const caption = link.querySelector('figcaption')?.textContent?.trim() ?? '';
+      previewImage.src = link.href;
+      previewImage.alt = image?.alt ?? '';
+      previewCaption.textContent = caption;
+      previewCaption.hidden = caption.length === 0;
+      dialog.showModal();
+    };
+
+    gallery.querySelectorAll<HTMLAnchorElement>(':scope > .gallery__link').forEach((link) => {
+      link.addEventListener('click', (event) => {
+        // Modified clicks keep opening the image in a new tab as usual.
+        if (
+          event.defaultPrevented ||
+          event.button !== 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey
+        ) {
+          return;
+        }
+        event.preventDefault();
+        openPreview(link);
+      });
+    });
+
+    closeButton.addEventListener('click', () => dialog.close());
+
+    // Clicks on the backdrop target the dialog itself; the body wraps the content.
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+  });
+</script>

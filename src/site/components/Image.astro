@@ -9,6 +9,7 @@ const metadata = typeof image.src === 'string' ? undefined : image.src;
 const local = !image.external && metadata !== undefined;
 const svg = local && metadata?.format === 'svg';
 ---
+
 <figure class="image-figure">
   {svg && metadata ? (
     <img

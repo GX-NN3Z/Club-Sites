@@ -4,17 +4,18 @@
 
 ## 归属层级
 
-| 层级     | 位置                                        | 引用写法                              | 作用范围       |
-| -------- | ------------------------------------------- | ------------------------------------- | -------------- |
-| 条目私有 | `clubs/{club}/content/assets/entries/{id}/` | 裸名，如 `cover.png`、`gallery/a.png` | 仅该条目       |
-| 社团共享 | `clubs/{club}/content/assets/shared/`       | `club:logo.svg`                       | 该社团全部页面 |
-| 全站共享 | `site/content/assets/`                      | `site:brand/icon.svg`                 | 全站           |
+| 层级     | 位置                                            | 引用写法                              | 作用范围       |
+| -------- | ----------------------------------------------- | ------------------------------------- | -------------- |
+| 条目私有 | `src/clubs/{club}/content/assets/entries/{id}/` | 裸名，如 `cover.png`、`gallery/a.png` | 仅该条目       |
+| 社团共享 | `src/clubs/{club}/content/assets/shared/`       | `club:logo.svg`                       | 该社团全部页面 |
+| 全站共享 | `src/site/content/assets/`                      | `site:brand/icon.svg`                 | 全站           |
 
 - **没有跨层回退**。裸名只查条目私有；共享必须写前缀。
 - 图库图片也在条目私有层：`assets/entries/{gallery-id}/`。
 - 同一逻辑名只在同一层内查找；不要靠“就近命中”猜路径。
 - 条目 id 在社团内唯一（跨 type 同名会报 `ENTRY_ID_COLLISION`），所以 `assets/entries/{id}/` 归该社团的唯一 id 所有；目录名使用 id（保留大小写，可叫 `sitemap.xml`/`robots.txt`/`404`/`index.html`/`404.html` 等，条目名不受保留字限制），不使用 slug。社团目录名（club slug）不能是 `about`、`404`、`index.html`、`404.html`、`sitemap.xml`、`robots.txt`（`index` 允许），type URL 段不能是 `about`、`index`、`404`、`index.html`、`404.html`、`sitemap.xml`、`robots.txt`。
 - 站点共享层当前预置 `site/content/assets/brand/`（`icon.svg`、`og.png`）与 `shared/`（`site-cover.png`）；两个站点页的 `cover` 都引用 `site:shared/site-cover.png`，因此该图片有 2 个内容引用方、不触发 `SHARED_UNUSED`/`SHARED_SINGLE_REF` 警告（`cover` 只校验，不渲染）。
+- 当前仓库**没有 `src/clubs/`**；演示社团的资源（含 `_examples`、`_archive` 的资源）在 `tests/fixtures/site/clubs/` 下，只被测试夹具使用，不进入站点构建。
 - 社团 about 富文本页（`clubs/{club}/content/pages/about.(md|mdx)`）的 `cover`、正文 `<Image>` 与 `seo.ogImage` 使用 club scope：只能写 `club:`、`site:` 或 `https://` 外链，裸名不允许（报 `ASSET_BARE_REF_SCOPE`）；真实页面均计入共享内容引用方，`clubs/{club}/content/_examples/pages/about.*` 不计。
 
 ## 结构资源（按约定名）
@@ -48,7 +49,7 @@
 
 - 本地非 SVG 图片走 Astro 图片优化；本地 SVG 以原图 URL 直出 `<img>`（保留可选 `width`/`height`），不经优化管线。
 - 图片附件不参与非图片附件的 `?url&no-inline` glob；`resolveFileRef` 回退到图片 metadata 的 `src`，仍生成下载链接。
-- 构建测试断言 `_astro/` 中每个文件都被至少一个 HTML 引用；未被引用的原图副本不再保留。
+- 构建测试断言 `_astro/` 中每个文件都被至少一个 HTML 或 CSS 引用；字体子集由 CSS 引用；未被引用的原图副本不再保留。
 
 ## 附件（attachments）
 
@@ -82,7 +83,7 @@
 `.githooks/pre-commit` 会拒绝直接提交未经高度压缩的图片和视频，并限制单个文件的大小，避免仓库与静态产物膨胀：
 
 - 允许的媒体扩展名由 `.gitallowed` 声明，当前为 `.webp`、`.webm`、`.gif`、`.avif`、`.svg`（大小写不敏感）。
-- 仓库中已经存在、且受结构契约或夹具约束的 PNG 在 `.gitallowed` 中按**精确路径**逐条列出；它们仍然可以提交该路径的修改，但不能据此新增其它 PNG。
+- 仓库中已经存在、且受结构契约或夹具约束的 PNG 在 `.gitallowed` 中按**精确路径**逐条列出：站点结构/共享资源 `src/site/content/assets/brand/og.png`、`src/site/content/assets/shared/site-cover.png`，以及 `tests/fixtures/site/clubs/` 下演示夹具的 PNG。它们仍然可以提交该路径的修改，但不能据此新增其它 PNG。
 - `.png`、`.jpg`/`.jpeg`、`.bmp`、`.tiff`、`.heic`、`.ico`、`.psd`，以及 `.mp4`、`.mov`、`.avi`、`.mkv` 等会被拒绝；钩子会打印对应文件的转码命令后退出，提交不会产生。
 - 任意暂存文件达到或超过 25 MiB（26,214,400 字节）都会被拒绝，以满足 Cloudflare Pages 与 GitHub Pages 的单文件部署限制。该检查读取暂存 blob 的实际字节数；`.gitallowed` 只豁免媒体格式，不豁免大小限制。请压缩、转码或把大文件移到外部存储后重新 `git add`。
 

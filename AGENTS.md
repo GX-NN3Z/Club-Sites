@@ -46,4 +46,6 @@
 ## 事实来源
 
 - 以源码契约为准：`src/schemas/content-types.ts`、`src/schemas/entries.ts`、`src/schemas/component-props.ts` 等；发现文档不一致时在 PR 中同步文档。
-- 当前仓库内容为测试/演示夹具；不要为通过测试删弱断言或随意改写夹具。
+- `workshop` 的显示名是**文创**（type key、目录/URL 段与模板名仍为 `workshop`）；它没有时间/地点等事件字段，可填 `authors`，不参与 latest/upcoming。
+- 当前仓库**没有演示社团**：`src/clubs/` 不存在，站点只有站点页；演示社团（robotics、photography）只作为 `tests/fixtures/site/clubs/` 的测试夹具，由 `tests/helpers/club-fixtures.ts` 在测试临时副本里叠加到 `src/clubs/`。不要为通过测试删弱断言或随意改写夹具。
+- 站点当前无社团时的空状态、测试夹具注入与页面数量以 `docs/DESIGN.md` §13 与 `docs/TEMPLATE_GUIDE.md` 为准。

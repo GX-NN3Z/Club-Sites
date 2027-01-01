@@ -28,10 +28,10 @@ export const ENTRY_TYPES = {
     detailTemplate: 'club_workshop',
     listTemplate: 'club_workshop_index',
     capabilities: {
-      timed: true,
+      timed: false,
       hasBody: true,
-      latest: true,
-      ordering: 'order-then-time',
+      latest: false,
+      ordering: 'order',
     },
   },
   gallery: {
@@ -78,7 +78,9 @@ export function typeIsLatest(type: EntryType): boolean {
   return ENTRY_TYPES[type].capabilities.latest;
 }
 
-export function typeOrdering(type: EntryType): (typeof ENTRY_TYPES)[EntryType]['capabilities']['ordering'] {
+export function typeOrdering(
+  type: EntryType,
+): (typeof ENTRY_TYPES)[EntryType]['capabilities']['ordering'] {
   return ENTRY_TYPES[type].capabilities.ordering;
 }
 
@@ -94,9 +96,7 @@ type TypeRegistryEntryLike = {
  * `assertTypeRegistryEntry` checks reserved words; this function catches two
  * types sharing a directory, URL segment or template name.
  */
-export function typeRegistryIssues(
-  registry: Record<string, TypeRegistryEntryLike>,
-): string[] {
+export function typeRegistryIssues(registry: Record<string, TypeRegistryEntryLike>): string[] {
   const issues: string[] = [];
   const fields: { name: keyof TypeRegistryEntryLike; label: string }[] = [
     { name: 'dir', label: '目录' },

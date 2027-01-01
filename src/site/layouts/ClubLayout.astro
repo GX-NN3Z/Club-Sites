@@ -1,5 +1,6 @@
 ---
 import BaseLayout from './BaseLayout.astro';
+import ClubSubnav from '../partials/ClubSubnav.astro';
 import type { BoundComponents } from '../../schemas/component-props';
 import type { ClubView, SiteView } from '../../schemas/template-props';
 import type { ResolvedSeo, ResolvedTheme } from '../../schemas/page-meta';
@@ -10,19 +11,30 @@ interface Props {
   seo: ResolvedSeo;
   theme: ResolvedTheme;
   components: BoundComponents;
-  /** Render the club name as the page's h1 when the page has no Hero of its own. */
+  /** Render the club name as the page's h1 fallback when the page has no heading of its own. */
   pageHeading?: boolean;
+  /** Link back to the club home; falls back to the first club nav item. */
+  clubHref?: string;
 }
 
-const { site, club, seo, theme, components, pageHeading = true } = Astro.props;
+const { site, club, seo, theme, components, pageHeading = true, clubHref } = Astro.props;
 ---
-<BaseLayout site={site} seo={seo} theme={theme} nav={club.nav}>
-  <section class="club-hero">
-    {club.logo && <components.Image src={club.logo.src} alt={club.logo.alt} />}
-    <div>
-      {pageHeading ? <h1>{club.name}</h1> : <p class="club-name">{club.name}</p>}
-      <p>{club.intro}</p>
-    </div>
-  </section>
+
+<BaseLayout site={site} seo={seo} theme={theme}>
+  <ClubSubnav
+    slot="subheader"
+    club={club}
+    components={components}
+    clubHref={clubHref}
+    currentPath={Astro.url.pathname}
+  />
+  <slot name="hero" slot="hero" />
+  {pageHeading && <h1 class="club-heading">{club.name}</h1>}
   <slot />
 </BaseLayout>
+
+<style>
+  .club-heading {
+    margin: 0;
+  }
+</style>

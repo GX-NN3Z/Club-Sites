@@ -14,10 +14,10 @@
 #    检查把新文件加到这里，确需保留时请同时更新 docs/ASSET_GUIDE.md。
 src/site/content/assets/brand/og.png
 src/site/content/assets/shared/site-cover.png
-src/clubs/robotics/content/assets/shared/default-cover.png
-src/clubs/robotics/content/assets/entries/open-day/cover.png
-src/clubs/robotics/content/assets/entries/firmware-lab/cover.png
-src/clubs/robotics/content/assets/entries/robot-gallery/gallery/local.png
-src/clubs/photography/content/assets/shared/default-cover.png
-src/clubs/photography/content/assets/entries/photo-walk/cover.png
-src/clubs/photography/content/assets/entries/photo-gallery/gallery/local.png
+tests/fixtures/site/clubs/robotics/content/assets/shared/default-cover.png
+tests/fixtures/site/clubs/robotics/content/assets/entries/open-day/cover.png
+tests/fixtures/site/clubs/robotics/content/assets/entries/firmware-lab/cover.png
+tests/fixtures/site/clubs/robotics/content/assets/entries/robot-gallery/gallery/local.png
+tests/fixtures/site/clubs/photography/content/assets/shared/default-cover.png
+tests/fixtures/site/clubs/photography/content/assets/entries/photo-walk/cover.png
+tests/fixtures/site/clubs/photography/content/assets/entries/photo-gallery/gallery/local.png

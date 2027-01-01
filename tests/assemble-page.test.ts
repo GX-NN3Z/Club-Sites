@@ -11,6 +11,8 @@ import {
 import { componentNames } from '../src/schemas/component-props';
 import { makeSiteInput, REQUIRED_TEMPLATES } from './helpers/site-input';
 import type { RouteSpec } from '../src/lib/site-model';
+import type { ContentHeading } from '../src/schemas/template-props';
+import { themeDefaults } from '../src/schemas/page-meta';
 
 const fake = (() => null) as unknown as AstroComponentFactory;
 
@@ -37,7 +39,7 @@ function makeModel() {
 function deps(): AssembleDeps {
   return {
     registry: fakeRegistry(),
-    renderContent: async () => ({ Content: fake as any }),
+    renderContent: async () => ({ Content: fake as any, headings: [] }),
     now: new Date('2027-01-01T00:00:00+08:00'),
     base: '/',
   };
@@ -156,7 +158,7 @@ describe('assemblePage', () => {
     expect(context.data.upcoming[0].startAtLabel).toContain('2027年3月1日');
   });
 
-  it('includes workshop entries in upcoming, latest and workshop list data', async () => {
+  it('keeps workshop entries out of event grouping and latest while keeping their own list', async () => {
     const input = makeSiteInput();
     input.contents.push({
       kind: 'entry',
@@ -164,8 +166,9 @@ describe('assemblePage', () => {
       data: {
         club: 'robotics',
         type: 'workshop',
-        title: '固件工作坊',
-        startAt: '2027-03-08T14:00:00+08:00',
+        title: '固件文创徽章',
+        authors: ['爱丽丝'],
+        order: 1,
       },
       body: '',
     });
@@ -176,19 +179,20 @@ describe('assemblePage', () => {
     if (siteContext.kind !== 'site' || siteContext.page !== 'index') {
       throw new Error('wrong context');
     }
-    expect(siteContext.data.upcoming.map((entry) => entry.id)).toEqual([
-      'open-day',
-      'firmware',
+    expect(siteContext.data.upcoming.map((entry) => entry.id)).toEqual(['open-day']);
+    expect(siteContext.data.recentPast).toEqual([]);
+    // The workshop is still reachable from the site-wide type directory.
+    const workshopGroup = siteContext.data.byType.find((group) => group.type === 'workshop');
+    expect(workshopGroup?.clubs).toEqual([
+      { label: '机器人社', href: '/robotics/workshop', logo: undefined },
     ]);
 
     const clubContext = await assemblePage(model, clubIndex, deps());
     if (clubContext.kind !== 'club' || clubContext.page !== 'index') {
       throw new Error('wrong context');
     }
-    expect(clubContext.data.latest.map((entry) => entry.type)).toEqual([
-      'workshop',
-      'activity',
-    ]);
+    expect(clubContext.data.latest.map((entry) => entry.type)).toEqual(['activity']);
+    expect(clubContext.data.featured.map((entry) => entry.id)).toEqual(['firmware', 'open-day']);
 
     const workshopList: RouteSpec = {
       kind: 'type-list',
@@ -200,6 +204,307 @@ describe('assemblePage', () => {
     const listContext = await assemblePage(model, workshopList, deps());
     if (listContext.kind !== 'type-list') throw new Error('wrong context');
     expect(listContext.data.entries.map((entry) => entry.id)).toEqual(['firmware']);
+  });
+
+  it('exposes the footer club directory in model order with base-aware hrefs', async () => {
+    const input = makeSiteInput();
+    input.clubMetaRaw.photography = {
+      name: '摄影社',
+      intro: '简介',
+      nav: [],
+      members: [],
+      links: [],
+      order: 1,
+    };
+    const model = analyzeSite(input).model;
+
+    const context = await assemblePage(model, siteIndex, deps());
+    if (context.kind !== 'site' || context.page !== 'index') {
+      throw new Error('wrong context');
+    }
+    expect(context.site.clubs).toEqual([
+      { label: '摄影社', href: '/photography' },
+      { label: '机器人社', href: '/robotics' },
+    ]);
+
+    const subContext = await assemblePage(model, siteIndex, {
+      ...deps(),
+      base: '/sub/',
+    });
+    if (subContext.kind !== 'site' || subContext.page !== 'index') {
+      throw new Error('wrong context');
+    }
+    expect(subContext.site.clubs.map((club) => club.href)).toEqual([
+      '/sub/photography',
+      '/sub/robotics',
+    ]);
+  });
+
+  it('resolves each club theme into the site index club summaries', async () => {
+    const input = makeSiteInput();
+    (input.siteMetaRaw as Record<string, unknown>).theme = {
+      primary: '#111111',
+      muted: '#222222',
+    };
+    (input.clubMetaRaw.robotics as Record<string, unknown>).theme = {
+      primary: '#333333',
+    };
+    const model = analyzeSite(input).model;
+    const context = await assemblePage(model, siteIndex, deps());
+    if (context.kind !== 'site' || context.page !== 'index') {
+      throw new Error('wrong context');
+    }
+    expect(context.data.clubs).toHaveLength(1);
+    expect(context.data.clubs[0].theme).toEqual({
+      ...themeDefaults,
+      primary: '#333333',
+      muted: '#222222',
+    });
+  });
+
+  it('builds the site type directory for every registry type with clubs that have entries', async () => {
+    const input = makeSiteInput();
+    input.clubMetaRaw.photography = {
+      name: '摄影社',
+      intro: '简介',
+      nav: [],
+      members: [],
+      links: [],
+      order: 1,
+    };
+    const logoImage = {
+      src: '/_astro/logo.png',
+      width: 64,
+      height: 64,
+      format: 'png',
+    } as any;
+    input.assetFiles = [
+      {
+        key: 'club:robotics/logo.png',
+        filePath: 'src/clubs/robotics/content/assets/shared/logo.png',
+        scope: 'club',
+        club: 'robotics',
+        logical: 'logo.png',
+        bytes: 100,
+        image: logoImage,
+      },
+    ];
+    input.contents.push({
+      kind: 'entry',
+      filePath: 'src/clubs/photography/content/entries/activities/photo-walk.mdx',
+      data: {
+        club: 'photography',
+        type: 'activity',
+        title: '外拍',
+        startAt: '2027-02-01T10:00:00+08:00',
+      },
+      body: '',
+    });
+    input.contents.push({
+      kind: 'entry',
+      filePath: 'src/clubs/robotics/content/entries/workshops/badge.mdx',
+      data: {
+        club: 'robotics',
+        type: 'workshop',
+        title: '文创徽章',
+        authors: ['爱丽丝'],
+      },
+      body: '',
+    });
+    input.contents.push({
+      kind: 'entry',
+      filePath: 'src/clubs/robotics/content/_examples/entries/galleries/demo.yaml',
+      analysisFilePath: 'src/clubs/robotics/content/entries/galleries/demo.yaml',
+      example: true,
+      data: {
+        club: 'robotics',
+        type: 'gallery',
+        title: '示例图集',
+        images: [{ src: 'https://example.com/a.png', alt: 'A' }],
+      },
+    });
+    const model = analyzeSite(input).model;
+    const context = await assemblePage(model, siteIndex, deps());
+    if (context.kind !== 'site' || context.page !== 'index') {
+      throw new Error('wrong context');
+    }
+    expect(context.data.byType.map((group) => group.type)).toEqual([
+      'activity',
+      'workshop',
+      'gallery',
+    ]);
+    expect(context.data.byType.map((group) => group.meta.label)).toEqual(['活动', '文创', '图库']);
+    expect(context.data.byType[0].clubs).toEqual([
+      { label: '摄影社', href: '/photography/activity', logo: undefined },
+      {
+        label: '机器人社',
+        href: '/robotics/activity',
+        logo: {
+          kind: 'image',
+          src: logoImage,
+          alt: '机器人社 logo',
+          width: 64,
+          height: 64,
+          external: false,
+        },
+      },
+    ]);
+    expect(context.data.byType[1].clubs).toEqual([
+      {
+        label: '机器人社',
+        href: '/robotics/workshop',
+        logo: {
+          kind: 'image',
+          src: logoImage,
+          alt: '机器人社 logo',
+          width: 64,
+          height: 64,
+          external: false,
+        },
+      },
+    ]);
+    // Examples are validated but never routed, so they do not add a gallery list.
+    expect(context.data.byType[2].clubs).toEqual([]);
+  });
+
+  it('fills club identity and authors on entry summaries', async () => {
+    const input = makeSiteInput();
+    input.clubMetaRaw.photography = {
+      name: '摄影社',
+      intro: '简介',
+      nav: [],
+      members: [],
+      links: [],
+    };
+    Object.assign(input.contents[0].data, { authors: ['爱丽丝', '鲍勃'] });
+    input.contents.push({
+      kind: 'entry',
+      filePath: 'src/clubs/photography/content/entries/activities/photo-walk.mdx',
+      data: {
+        club: 'photography',
+        type: 'activity',
+        title: '外拍',
+        startAt: '2027-02-01T10:00:00+08:00',
+      },
+      body: '',
+    });
+    input.contents.push({
+      kind: 'entry',
+      filePath: 'src/clubs/robotics/content/entries/galleries/robot-gallery.yaml',
+      data: {
+        club: 'robotics',
+        type: 'gallery',
+        title: '图集',
+        images: [{ src: 'https://example.com/a.png', alt: 'A' }],
+      },
+    });
+    for (const content of input.contents) content.contentEntry = {};
+    const model = analyzeSite(input).model;
+
+    const context = await assemblePage(model, siteIndex, deps());
+    if (context.kind !== 'site' || context.page !== 'index') {
+      throw new Error('wrong context');
+    }
+    expect(context.data.upcoming.map((entry) => entry.id)).toEqual(['photo-walk', 'open-day']);
+    expect(context.data.upcoming.find((entry) => entry.id === 'open-day')).toMatchObject({
+      club: 'robotics',
+      clubName: '机器人社',
+      authors: ['爱丽丝', '鲍勃'],
+    });
+    expect(context.data.upcoming.find((entry) => entry.id === 'photo-walk')).toMatchObject({
+      club: 'photography',
+      clubName: '摄影社',
+    });
+    expect(
+      context.data.upcoming.find((entry) => entry.id === 'photo-walk')?.authors,
+    ).toBeUndefined();
+
+    const galleryList: RouteSpec = {
+      kind: 'type-list',
+      club: 'robotics',
+      type: 'gallery',
+      template: 'club_gallery_index',
+      pathSegments: ['robotics', 'gallery'],
+    };
+    const galleryContext = await assemblePage(model, galleryList, deps());
+    if (galleryContext.kind !== 'type-list') throw new Error('wrong context');
+    expect(galleryContext.data.entries[0]).toMatchObject({
+      id: 'robot-gallery',
+      club: 'robotics',
+      clubName: '机器人社',
+    });
+    expect(galleryContext.data.entries[0].authors).toBeUndefined();
+  });
+
+  it('passes rendered headings into site, club-about and entry page contexts', async () => {
+    const input = makeSiteInput();
+    for (const content of input.contents) content.contentEntry = {};
+    input.contents.push({
+      kind: 'club-page',
+      filePath: 'src/clubs/robotics/content/pages/about.mdx',
+      data: {
+        kind: 'club-page',
+        page: 'about',
+        club: 'robotics',
+        title: '关于机器人社',
+      },
+      body: '',
+      contentEntry: {},
+    });
+    const model = analyzeSite(input).model;
+    const headings: ContentHeading[] = [
+      { depth: 2, slug: 'intro', text: '介绍' },
+      { depth: 3, slug: 'detail', text: '细节' },
+    ];
+    const headingDeps: AssembleDeps = {
+      ...deps(),
+      renderContent: async () => ({ Content: fake as any, headings }),
+    };
+
+    const siteIndexContext = await assemblePage(model, siteIndex, headingDeps);
+    if (siteIndexContext.kind !== 'site' || siteIndexContext.page !== 'index') {
+      throw new Error('wrong context');
+    }
+    expect(siteIndexContext.headings).toEqual(headings);
+
+    const siteAboutContext = await assemblePage(model, aboutRoute, headingDeps);
+    if (siteAboutContext.kind !== 'site' || siteAboutContext.page !== 'about') {
+      throw new Error('wrong context');
+    }
+    expect(siteAboutContext.headings).toEqual(headings);
+
+    const clubAboutContext = await assemblePage(model, clubAboutRoute, headingDeps);
+    if (clubAboutContext.kind !== 'club' || clubAboutContext.page !== 'about') {
+      throw new Error('wrong context');
+    }
+    expect(clubAboutContext.headings).toEqual(headings);
+
+    const entryContext = await assemblePage(model, entryRoute, headingDeps);
+    if (entryContext.kind !== 'entry') throw new Error('wrong context');
+    expect(entryContext.headings).toEqual(headings);
+  });
+
+  it('returns empty headings when a page has no MDX content', async () => {
+    const model = analyzeSite(makeSiteInput()).model;
+
+    const siteContext = await assemblePage(model, siteIndex, deps());
+    if (siteContext.kind !== 'site' || siteContext.page !== 'index') {
+      throw new Error('wrong context');
+    }
+    expect(siteContext.content).toBeUndefined();
+    expect(siteContext.headings).toEqual([]);
+
+    const clubAboutContext = await assemblePage(model, clubAboutRoute, deps());
+    if (clubAboutContext.kind !== 'club' || clubAboutContext.page !== 'about') {
+      throw new Error('wrong context');
+    }
+    expect(clubAboutContext.content).toBeUndefined();
+    expect(clubAboutContext.headings).toEqual([]);
+
+    const entryContext = await assemblePage(model, entryRoute, deps());
+    if (entryContext.kind !== 'entry') throw new Error('wrong context');
+    expect(entryContext.content).toBeUndefined();
+    expect(entryContext.headings).toEqual([]);
   });
 
   it('uses type intro for SEO and keeps listIntro available for display', async () => {

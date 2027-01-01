@@ -4,7 +4,7 @@ import type { EntryProps } from '../../../schemas/template-props';
 import EventDetail from '../../../site/partials/EventDetail.astro';
 
 type Props = EntryProps<'activity'>;
-const { site, seo, theme, club, entry, content, media, components } = Astro.props;
+const { site, seo, theme, club, entry, content, headings, media, components } = Astro.props;
 const actions = [{ label: '返回活动列表', to: { to: 'type-list' as const, type: 'activity' as const } }];
 ---
 <ClubLayout site={site} club={club} seo={seo} theme={theme} components={components} pageHeading={false}>
@@ -16,6 +16,7 @@ const actions = [{ label: '返回活动列表', to: { to: 'type-list' as const, 
       club={club}
       components={components}
       content={content}
+      headings={headings}
       actions={actions}
     />
   </div>

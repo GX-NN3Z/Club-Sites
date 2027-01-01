@@ -1,54 +1,220 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import ClubWall from '../partials/ClubWall.astro';
+import TypeDirectory from '../partials/TypeDirectory.astro';
+import ImageView from '../components/Image.astro';
 import type { SiteIndexProps } from '../../schemas/template-props';
 
 type Props = SiteIndexProps;
-const { site, seo, theme, data, content: Content, components } = Astro.props;
-const { Hero, Card } = components;
+const { site, seo, theme, data, content: Content, components, urls } = Astro.props;
+const { Hero, CTA } = components;
+const latest = data.recentPast.slice(0, 3);
 const upcoming = data.upcoming.slice(0, 3);
-const recentPast = data.recentPast.slice(0, 3);
+const typeGroups = data.byType.filter((group) => group.clubs.length > 0);
+const aboutHref = urls.resolve({ to: 'site-about' });
 ---
+
 <BaseLayout site={site} seo={seo} theme={theme}>
-  <Hero title={site.name} subtitle={site.description} />
-  {Content && <Content components={components} />}
+  <div slot="hero">
+    <Hero title={site.name} subtitle={site.description} />
+  </div>
 
-  <section>
-    <h2>近期活动</h2>
-    {upcoming.length === 0 && <p>暂无即将举行的活动。</p>}
-    <div class="card-grid">
-      {upcoming.map((entry) => (
-        <Card
-          title={entry.title}
-          summary={entry.summary}
-          cover={entry.cover}
-          to={entry.to}
-          meta={entry.startAtLabel}
-        />
-      ))}
-    </div>
-    {recentPast.length > 0 && (
-      <>
-        <h3>最近结束</h3>
-        <div class="card-grid">
-          {recentPast.map((entry) => (
-            <Card title={entry.title} summary={entry.summary} cover={entry.cover} to={entry.to} />
-          ))}
+  <ClubWall clubs={data.clubs} urls={urls} aboutHref={aboutHref} />
+
+  {latest.length > 0 && (
+    <section class="section home-latest" aria-labelledby="home-latest-title">
+      <div class="section__header">
+        <h2 class="section__title" id="home-latest-title">
+          最新
+        </h2>
+      </div>
+
+      <ol class="home-latest__list">
+        {latest.map((entry) => (
+          <li class:list={['home-latest__item', { 'home-latest__item--no-cover': !entry.cover }]}>
+            {entry.cover && (
+              <div class="home-latest__cover">
+                <ImageView image={entry.cover} />
+              </div>
+            )}
+            <div class="home-latest__body">
+              <p class="home-latest__date">{entry.startAtLabel}</p>
+              <h3 class="home-latest__title">
+                <a href={urls.resolve(entry.to)}>{entry.title}</a>
+              </h3>
+              {entry.summary && <p class="home-latest__summary">{entry.summary}</p>}
+              <p class="home-entry__meta">
+                <span>{entry.clubName}</span>
+                {entry.authors && entry.authors.length > 0 && (
+                  <span>作者：{entry.authors.join('、')}</span>
+                )}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )}
+
+  {upcoming.length > 0 && (
+    <section class="section home-upcoming" aria-labelledby="home-upcoming-title">
+      <div class="section__header">
+        <h2 class="section__title" id="home-upcoming-title">
+          接下来
+        </h2>
+      </div>
+
+      <ul class="home-upcoming__list">
+        {upcoming.map((entry) => (
+          <li class="home-upcoming__item">
+            <p class="home-upcoming__date">{entry.startAtLabel}</p>
+            <div class="home-upcoming__body">
+              <h3 class="home-upcoming__title">
+                <a href={urls.resolve(entry.to)}>{entry.title}</a>
+              </h3>
+              {entry.summary && <p class="home-upcoming__summary">{entry.summary}</p>}
+              <p class="home-entry__meta">
+                <span>{entry.clubName}</span>
+                {entry.authors && entry.authors.length > 0 && (
+                  <span>作者：{entry.authors.join('、')}</span>
+                )}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+
+  {typeGroups.length > 0 && <TypeDirectory groups={typeGroups} />}
+
+  <section class="site-intro">
+    <div class="site-intro__copy">
+      {Content ? (
+        <div class="prose">
+          <Content components={components} />
         </div>
-      </>
-    )}
-  </section>
-
-  <section>
-    <h2>社团</h2>
-    <div class="card-grid">
-      {data.clubs.map((club) => (
-        <Card
-          title={club.name}
-          summary={club.intro}
-          cover={club.logo ?? club.defaultCover}
-          to={club.to}
-        />
-      ))}
+      ) : (
+        <p>{site.description}</p>
+      )}
+    </div>
+    <div class="site-intro__cta">
+      <CTA
+        title="这个站点是什么？"
+        summary="看看社团、内容和页面是怎样被组织起来的。"
+        label="关于这个站点"
+        to={{ to: 'site-about' }}
+      />
     </div>
   </section>
 </BaseLayout>
+
+<style>
+  .home-latest__list,
+  .home-upcoming__list {
+    display: grid;
+    gap: 1.35rem;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .home-latest__item {
+    display: grid;
+    grid-template-columns: minmax(9rem, 14rem) minmax(0, 1fr);
+    gap: clamp(1rem, 2.5vw, 1.75rem);
+    align-items: start;
+    padding-top: 1.35rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .home-latest__item--no-cover {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-latest__cover {
+    min-width: 0;
+  }
+
+  .home-latest__cover :global(.image-figure) {
+    margin: 0;
+  }
+
+  .home-latest__cover :global(.image-figure img) {
+    aspect-ratio: 4 / 3;
+    width: 100%;
+    border: 1px solid var(--color-text);
+    border-radius: var(--radius-md);
+    object-fit: cover;
+  }
+
+  .home-latest__date,
+  .home-upcoming__date {
+    margin: 0 0 0.35rem;
+    color: var(--color-muted);
+    font-size: 0.86rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .home-latest__title,
+  .home-upcoming__title {
+    margin: 0 0 0.35rem;
+  }
+
+  .home-latest__summary,
+  .home-upcoming__summary {
+    max-width: 62ch;
+    margin: 0 0 0.6rem;
+    color: var(--color-muted);
+  }
+
+  .home-entry__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.9rem;
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 0.86rem;
+  }
+
+  .home-upcoming__item {
+    display: grid;
+    grid-template-columns: minmax(9rem, 12rem) minmax(0, 1fr);
+    gap: clamp(1rem, 2.5vw, 1.75rem);
+    align-items: start;
+    padding-top: 1.35rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .home-upcoming__date {
+    font-size: 0.95rem;
+  }
+
+  .site-intro {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    gap: clamp(2rem, 6vw, 5rem);
+    align-items: center;
+  }
+
+  .site-intro__copy {
+    min-width: 0;
+  }
+
+  .site-intro__copy p {
+    margin-top: 0;
+  }
+
+  .site-intro__cta {
+    min-width: 0;
+  }
+
+  @media (max-width: 800px) {
+    .home-latest__item,
+    .home-upcoming__item,
+    .site-intro {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

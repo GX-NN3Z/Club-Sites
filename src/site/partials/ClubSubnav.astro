@@ -1,0 +1,184 @@
+---
+import type { BoundComponents } from '../../schemas/component-props';
+import type { ClubView } from '../../schemas/template-props';
+
+interface Props {
+  club: ClubView;
+  components: BoundComponents;
+  /** Where the club identity links back to; defaults to the first club nav item. */
+  clubHref?: string;
+  currentPath: string;
+}
+
+const { club, components, clubHref, currentPath } = Astro.props;
+const normalize = (value: string) => value.replace(/\/+$/, '') || '/';
+const current = normalize(currentPath);
+const homeHref = clubHref ?? club.nav[0]?.href;
+const isCurrent = (href: string) => {
+  const target = normalize(href);
+  if (target === current) return true;
+  // Entry pages live under their type-list path. Mark the section link for
+  // those pages, but never treat the club home as a prefix of every page.
+  return (
+    homeHref !== undefined && normalize(homeHref) !== target && current.startsWith(`${target}/`)
+  );
+};
+---
+
+<nav class="club-subnav" aria-label="社团导航">
+  <div class="club-subnav__inner">
+    {homeHref ? (
+      <a class="club-subnav__brand" href={homeHref}>
+        <div class="club-subnav__mark">
+          {club.logo ? (
+            <components.Image src={club.logo.src} alt={club.logo.alt} />
+          ) : (
+            <span class="club-subnav__monogram" aria-hidden="true">
+              {club.name.slice(0, 1)}
+            </span>
+          )}
+        </div>
+        <span class="club-subnav__name">{club.name}</span>
+      </a>
+    ) : (
+      <div class="club-subnav__brand">
+        <div class="club-subnav__mark">
+          {club.logo ? (
+            <components.Image src={club.logo.src} alt={club.logo.alt} />
+          ) : (
+            <span class="club-subnav__monogram" aria-hidden="true">
+              {club.name.slice(0, 1)}
+            </span>
+          )}
+        </div>
+        <span class="club-subnav__name">{club.name}</span>
+      </div>
+    )}
+
+    {club.nav.length > 0 && (
+      <ul class="club-subnav__links">
+        {club.nav.map((item) => (
+          <li>
+            <a
+              class:list={['club-subnav__link', { 'is-current': isCurrent(item.href) }]}
+              href={item.href}
+              aria-current={isCurrent(item.href) ? 'page' : undefined}
+            >
+              {item.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    )}
+  </div>
+</nav>
+
+<style>
+  .club-subnav {
+    background: var(--color-surface);
+    border-bottom: 2px solid var(--color-text);
+  }
+
+  .club-subnav__inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.25rem;
+    width: min(100% - (2 * var(--page-gutter)), var(--content-width));
+    padding-block: 0.7rem;
+    margin-inline: auto;
+  }
+
+  .club-subnav__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    color: var(--color-text);
+    text-decoration: none;
+  }
+
+  .club-subnav__mark {
+    display: grid;
+    flex: 0 0 auto;
+    width: 2.5rem;
+    height: 2.5rem;
+    place-items: center;
+    overflow: hidden;
+    padding: 0.2rem;
+    border: 1.5px solid var(--color-text);
+    border-radius: 0.75rem;
+    background: var(--color-background);
+    box-shadow: var(--pop-shadow);
+    transform: rotate(-2deg);
+  }
+
+  .club-subnav__mark :global(.image-figure) {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+  }
+
+  .club-subnav__mark :global(.image-figure img) {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .club-subnav__monogram {
+    display: grid;
+    width: 100%;
+    height: 100%;
+    place-items: center;
+    border-radius: 0.5rem;
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+    font-family: var(--font-display);
+    font-size: 1.45rem;
+    line-height: 1;
+  }
+
+  .club-subnav__name {
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    line-height: 1;
+  }
+
+  .club-subnav__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.15rem;
+    padding: 0;
+    margin: 0 0 0 auto;
+    list-style: none;
+  }
+
+  .club-subnav__link {
+    display: inline-flex;
+    padding: 0.3rem 0.7rem;
+    border: 1.5px solid transparent;
+    border-radius: 999px;
+    color: var(--color-text);
+    font-size: 0.92rem;
+    font-weight: 500;
+    line-height: 1.2;
+    text-decoration: none;
+  }
+
+  .club-subnav__link:hover {
+    border-color: var(--color-text);
+    background: var(--color-primary-soft);
+  }
+
+  .club-subnav__link.is-current {
+    border-color: var(--color-text);
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+    box-shadow: var(--pop-shadow);
+  }
+
+  @media (max-width: 700px) {
+    .club-subnav__links {
+      margin-left: 0;
+    }
+  }
+</style>

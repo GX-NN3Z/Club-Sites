@@ -16,38 +16,14 @@ import {
   type FileRef,
   type ImageRef,
 } from '../schemas/assets';
-import {
-  entrySchema,
-  isTimedEntry,
-  type Entry,
-} from '../schemas/entries';
-import {
-  clubMetaSchema,
-  type ClubMeta,
-} from '../schemas/club-meta';
-import {
-  siteMetaSchema,
-  type SiteMeta,
-} from '../schemas/site-meta';
-import {
-  typeMetaSchema,
-  typesMetaSchema,
-  type TypeMeta,
-} from '../schemas/type-meta';
-import {
-  sitePageSchema,
-  type SitePage,
-} from '../schemas/site-pages';
-import {
-  clubPageSchema,
-  type ClubPage,
-} from '../schemas/club-pages';
+import { entrySchema, isTimedEntry, type Entry } from '../schemas/entries';
+import { clubMetaSchema, type ClubMeta } from '../schemas/club-meta';
+import { siteMetaSchema, type SiteMeta } from '../schemas/site-meta';
+import { typeMetaSchema, typesMetaSchema, type TypeMeta } from '../schemas/type-meta';
+import { sitePageSchema, type SitePage } from '../schemas/site-pages';
+import { clubPageSchema, type ClubPage } from '../schemas/club-pages';
 import { componentNames } from '../schemas/component-props';
-import {
-  assertSlug,
-  assertTypeRegistryEntry,
-  isReservedClubSlug,
-} from './path-policy';
+import { assertSlug, assertTypeRegistryEntry, isReservedClubSlug } from './path-policy';
 import {
   AssetResolutionError,
   CLUB_BANNER_NAME,
@@ -59,17 +35,9 @@ import {
   locateFileRef,
   locateImageRef,
 } from './asset-resolver';
-import {
-  resolveLinkTarget,
-  resolveNavTarget,
-  type LinkOwnerModel,
-} from './link-resolver';
+import { resolveLinkTarget, resolveNavTarget, type LinkOwnerModel } from './link-resolver';
 import { validateMdx } from './mdx-validate';
-import {
-  parseDurationMinutes,
-  parseSiteDateTime,
-  isValidTimeZone,
-} from './time';
+import { parseDurationMinutes, parseSiteDateTime, isValidTimeZone } from './time';
 import { createPathPolicy } from './path-policy';
 import type { Diagnostic } from './diagnostics';
 import { SiteValidationError } from './diagnostics';
@@ -164,11 +132,9 @@ export type SiteAnalysis = {
   diagnostics: Diagnostic[];
 };
 
-const ENTRY_PATH =
-  /^src\/clubs\/([^/]+)\/content\/entries\/([^/]+)\/([^/]+)\.(md|mdx|ya?ml)$/;
+const ENTRY_PATH = /^src\/clubs\/([^/]+)\/content\/entries\/([^/]+)\/([^/]+)\.(md|mdx|ya?ml)$/;
 export const SITE_PAGE_PATH = /^src\/site\/content\/pages\/(index|about)\.(md|mdx)$/;
-export const CLUB_PAGE_PATH =
-  /^src\/clubs\/([^/]+)\/content\/pages\/about\.(md|mdx)$/;
+export const CLUB_PAGE_PATH = /^src\/clubs\/([^/]+)\/content\/pages\/about\.(md|mdx)$/;
 const FALLBACK_SITE: SiteMeta = {
   name: 'Site',
   description: 'Site',
@@ -191,21 +157,14 @@ function relPath(root: string, filePath: string): string {
   return path.relative(root, filePath).split(path.sep).join('/');
 }
 
-function addZodIssues(
-  diagnostics: Diagnostic[],
-  error: any,
-  file: string,
-  prefix = '',
-): void {
+function addZodIssues(diagnostics: Diagnostic[], error: any, file: string, prefix = ''): void {
   for (const issue of error.issues ?? []) {
     const pathParts = issue.path ?? [];
     // strictObject reports unknown keys as one `unrecognized_keys` issue with
     // an empty path. Emit one diagnostic per key (keeping any parent path) so
     // `field` is the actual author field, never a pseudo-nested `a.b`.
     const keys =
-      issue.code === 'unrecognized_keys' && Array.isArray(issue.keys)
-        ? issue.keys
-        : [undefined];
+      issue.code === 'unrecognized_keys' && Array.isArray(issue.keys) ? issue.keys : [undefined];
     for (const key of keys) {
       const field = [prefix, ...pathParts, key]
         .filter((part) => part !== undefined && part !== '')
@@ -256,10 +215,7 @@ function findMemberAvatar(
 ): AssetRecord | undefined {
   const pattern = clubMemberAvatarPattern(memberId);
   return index.files.find(
-    (record) =>
-      record.scope === 'club' &&
-      record.club === club &&
-      pattern.test(record.logical),
+    (record) => record.scope === 'club' && record.club === club && pattern.test(record.logical),
   );
 }
 
@@ -362,9 +318,14 @@ function analyzeEntry(
   const analysisFile = raw.analysisFilePath ?? canonicalContentPath(file);
   const match = ENTRY_PATH.exec(analysisFile);
   if (!match) {
-    addError(diagnostics, 'ENTRY_PATH', '条目文件必须位于 clubs/{club}/content/entries/{type-dir}/{id}.{md,mdx,yaml}', {
-      file,
-    });
+    addError(
+      diagnostics,
+      'ENTRY_PATH',
+      '条目文件必须位于 clubs/{club}/content/entries/{type-dir}/{id}.{md,mdx,yaml}',
+      {
+        file,
+      },
+    );
     return undefined;
   }
 
@@ -399,17 +360,27 @@ function analyzeEntry(
   }
 
   if (raw.data.club !== undefined && raw.data.club !== club) {
-    addError(diagnostics, 'ENTRY_IDENTITY', `条目 club "${String(raw.data.club)}" 与路径社团 "${club}" 不一致`, {
-      file,
-      field: 'club',
-    });
+    addError(
+      diagnostics,
+      'ENTRY_IDENTITY',
+      `条目 club "${String(raw.data.club)}" 与路径社团 "${club}" 不一致`,
+      {
+        file,
+        field: 'club',
+      },
+    );
     return undefined;
   }
   if (raw.data.type !== undefined && raw.data.type !== type) {
-    addError(diagnostics, 'ENTRY_IDENTITY', `条目 type "${String(raw.data.type)}" 与路径 type "${type}" 不一致`, {
-      file,
-      field: 'type',
-    });
+    addError(
+      diagnostics,
+      'ENTRY_IDENTITY',
+      `条目 type "${String(raw.data.type)}" 与路径 type "${type}" 不一致`,
+      {
+        file,
+        field: 'type',
+      },
+    );
     return undefined;
   }
 
@@ -489,29 +460,49 @@ function analyzeSitePage(
   const pageFromPath = SITE_PAGE_PATH.exec(analysisFile)?.[1];
 
   if (pageFromPath !== 'index' && pageFromPath !== 'about') {
-    addError(diagnostics, 'SITE_PAGE_PATH', '站点页必须位于 src/site/content/pages/index.mdx 或 about.mdx', { file });
+    addError(
+      diagnostics,
+      'SITE_PAGE_PATH',
+      '站点页必须位于 src/site/content/pages/index.mdx 或 about.mdx',
+      { file },
+    );
     return undefined;
   }
 
   if (raw.data.kind !== undefined && raw.data.kind !== 'site-page') {
-    addError(diagnostics, 'SITE_PAGE_KIND', '站点页 frontmatter 的 kind 必须是 site-page；由路径决定', {
-      file,
-      field: 'kind',
-    });
+    addError(
+      diagnostics,
+      'SITE_PAGE_KIND',
+      '站点页 frontmatter 的 kind 必须是 site-page；由路径决定',
+      {
+        file,
+        field: 'kind',
+      },
+    );
     return undefined;
   }
   if (raw.data.page !== undefined && raw.data.page !== pageFromPath) {
-    addError(diagnostics, 'SITE_PAGE_PAGE', `站点页 page "${String(raw.data.page)}" 与路径 "${pageFromPath}" 不一致`, {
-      file,
-      field: 'page',
-    });
+    addError(
+      diagnostics,
+      'SITE_PAGE_PAGE',
+      `站点页 page "${String(raw.data.page)}" 与路径 "${pageFromPath}" 不一致`,
+      {
+        file,
+        field: 'page',
+      },
+    );
     return undefined;
   }
   if (raw.data.club !== undefined || raw.data.type !== undefined) {
-    addError(diagnostics, 'SITE_PAGE_FORBIDDEN_FIELD', '站点页 frontmatter 不能写 club/type；它们由路径决定。', {
-      file,
-      field: raw.data.club !== undefined ? 'club' : 'type',
-    });
+    addError(
+      diagnostics,
+      'SITE_PAGE_FORBIDDEN_FIELD',
+      '站点页 frontmatter 不能写 club/type；它们由路径决定。',
+      {
+        file,
+        field: raw.data.club !== undefined ? 'club' : 'type',
+      },
+    );
     return undefined;
   }
 
@@ -644,10 +635,7 @@ function analyzeClubPage(
   };
 }
 
-function buildRoutes(
-  clubs: ClubRecord[],
-  entries: EntryRecord[],
-): RouteSpec[] {
+function buildRoutes(clubs: ClubRecord[], entries: EntryRecord[]): RouteSpec[] {
   const routes: RouteSpec[] = [
     { kind: 'site', page: 'index', template: 'index', pathSegments: [] },
     { kind: 'site', page: 'about', template: 'about', pathSegments: ['about'] },
@@ -756,18 +744,9 @@ export function validateSite(model: SiteModel): Diagnostic[] {
       file: 'src/schemas/content-types.ts',
     });
   }
-  const siteTemplateNames = new Set([
-    'index',
-    'about',
-    'not_found',
-    'club_index',
-    'club_about',
-  ]);
+  const siteTemplateNames = new Set(['index', 'about', 'not_found', 'club_index', 'club_about']);
   for (const type of TYPE_KEYS) {
-    for (const template of [
-      ENTRY_TYPES[type].detailTemplate,
-      ENTRY_TYPES[type].listTemplate,
-    ]) {
+    for (const template of [ENTRY_TYPES[type].detailTemplate, ENTRY_TYPES[type].listTemplate]) {
       if (siteTemplateNames.has(template)) {
         addError(
           diagnostics,
@@ -793,12 +772,9 @@ export function validateSite(model: SiteModel): Diagnostic[] {
 
   for (const name of requiredTemplates) {
     if (!templateFiles.site.includes(name)) {
-      addError(
-        diagnostics,
-        'TEMPLATE_MISSING',
-        `缺少全站模板 "${name}.astro"`,
-        { file: `src/site/templates/${name}.astro` },
-      );
+      addError(diagnostics, 'TEMPLATE_MISSING', `缺少全站模板 "${name}.astro"`, {
+        file: `src/site/templates/${name}.astro`,
+      });
     }
   }
   // The site template directory is closed: extra templates are never routed
@@ -836,12 +812,9 @@ export function validateSite(model: SiteModel): Diagnostic[] {
 
   for (const name of componentNames) {
     if (!componentFiles.site.includes(name)) {
-      addError(
-        diagnostics,
-        'COMPONENT_MISSING',
-        `全站组件 "${name}.astro" 缺失或未登记契约`,
-        { file: `src/site/components/${name}.astro` },
-      );
+      addError(diagnostics, 'COMPONENT_MISSING', `全站组件 "${name}.astro" 缺失或未登记契约`, {
+        file: `src/site/components/${name}.astro`,
+      });
     }
   }
   for (const name of componentFiles.site) {
@@ -881,7 +854,8 @@ export function validateSite(model: SiteModel): Diagnostic[] {
     for (const link of club.meta.links) {
       try {
         const url = new URL(link.href);
-        if (!['http:', 'https:', 'mailto:'].includes(url.protocol)) throw new Error('unsupported protocol');
+        if (!['http:', 'https:', 'mailto:'].includes(url.protocol))
+          throw new Error('unsupported protocol');
       } catch {
         addError(diagnostics, 'CLUB_LINK', `关联链接不是合法外链："${link.href}"`, {
           file: `src/clubs/${club.slug}/meta.yaml`,
@@ -948,8 +922,7 @@ export function validateSite(model: SiteModel): Diagnostic[] {
           file,
           field,
           ref: ref.src,
-          suggestion:
-            '裸名只查条目私有层；共享资源写 club: 或 site:；外链图片使用 https://。',
+          suggestion: '裸名只查条目私有层；共享资源写 club: 或 site:；外链图片使用 https://。',
         });
       } else {
         addError(diagnostics, 'ASSET_UNKNOWN', (error as Error).message, {
@@ -977,8 +950,7 @@ export function validateSite(model: SiteModel): Diagnostic[] {
           file,
           field,
           ref: ref.src,
-          suggestion:
-            '附件使用本地逻辑名（裸名 / club: / site:）；外链视频请使用 videos。',
+          suggestion: '附件使用本地逻辑名（裸名 / club: / site:）；外链视频请使用 videos。',
         });
       } else {
         addError(diagnostics, 'ASSET_UNKNOWN', (error as Error).message, {
@@ -1030,8 +1002,8 @@ export function validateSite(model: SiteModel): Diagnostic[] {
       }
     }
 
-    // Type capability drives the time checks: timed types (activity, workshop,
-    // and any future type declaring `timed`) get the same validation.
+    // Type capability drives the time checks: timed types (activity, and any
+    // future type declaring `timed`) get the same validation.
     if (isTimedEntry(entry.data)) {
       if (timezoneValid) {
         let start: Date | undefined;
@@ -1089,7 +1061,6 @@ export function validateSite(model: SiteModel): Diagnostic[] {
           field: 'mapLink',
         });
       }
-
     }
 
     // Videos are a common field: gallery entries can carry them too, and a
@@ -1159,16 +1130,37 @@ export function validateSite(model: SiteModel): Diagnostic[] {
   // Meta-owned assets (structural and member avatars). These are validated but
   // not counted toward the content-sharing rule.
   if (site.seo?.ogImage) {
-    checkImage(site.seo.ogImage, { scope: 'site' }, undefined, 'src/site/content/meta.yaml', 'seo.ogImage', false);
+    checkImage(
+      site.seo.ogImage,
+      { scope: 'site' },
+      undefined,
+      'src/site/content/meta.yaml',
+      'seo.ogImage',
+      false,
+    );
   }
   for (const club of clubs) {
     for (const member of club.meta.members) {
       if (member.avatar) {
-        checkImage(member.avatar, { scope: 'club', club: club.slug }, undefined, `src/clubs/${club.slug}/meta.yaml`, `members.${member.id}.avatar`, false);
+        checkImage(
+          member.avatar,
+          { scope: 'club', club: club.slug },
+          undefined,
+          `src/clubs/${club.slug}/meta.yaml`,
+          `members.${member.id}.avatar`,
+          false,
+        );
       }
     }
     if (club.meta.seo?.ogImage) {
-      checkImage(club.meta.seo.ogImage, { scope: 'club', club: club.slug }, undefined, `src/clubs/${club.slug}/meta.yaml`, 'seo.ogImage', false);
+      checkImage(
+        club.meta.seo.ogImage,
+        { scope: 'club', club: club.slug },
+        undefined,
+        `src/clubs/${club.slug}/meta.yaml`,
+        'seo.ogImage',
+        false,
+      );
     }
   }
 
@@ -1193,10 +1185,7 @@ export function validateSite(model: SiteModel): Diagnostic[] {
       );
     }
     const extension = rawExtension.toLowerCase();
-    if (
-      !extension ||
-      !IMAGE_EXTENSIONS.includes(extension as (typeof IMAGE_EXTENSIONS)[number])
-    ) {
+    if (!extension || !IMAGE_EXTENSIONS.includes(extension as (typeof IMAGE_EXTENSIONS)[number])) {
       addError(
         diagnostics,
         'STRUCTURAL_IMAGE_FORMAT',
@@ -1245,9 +1234,14 @@ export function validateSite(model: SiteModel): Diagnostic[] {
   for (const page of ['index', 'about'] as const) {
     const count = pageCounts.get(page) ?? 0;
     if (count === 0) {
-      addError(diagnostics, 'SITE_PAGE_MISSING', `缺少站点页 "${page}"；需要 src/site/content/pages/${page}.mdx`, {
-        file: `src/site/content/pages/${page}.mdx`,
-      });
+      addError(
+        diagnostics,
+        'SITE_PAGE_MISSING',
+        `缺少站点页 "${page}"；需要 src/site/content/pages/${page}.mdx`,
+        {
+          file: `src/site/content/pages/${page}.mdx`,
+        },
+      );
     } else if (count > 1) {
       addError(diagnostics, 'SITE_PAGE_DUPLICATE', `站点页 "${page}" 出现多次；必须恰好一个`, {
         file: `src/site/content/pages/${page}.mdx`,
@@ -1416,9 +1410,14 @@ export function analyzeSite(input: RawSiteInput): SiteAnalysis {
     try {
       clubSlug = assertSlug(slug, { label: '社团目录 slug', reserved: true });
       if (clubSlug !== slug) {
-        addError(diagnostics, 'CLUB_SLUG_NOT_NORMALIZED', `社团目录名必须是规范化小写 slug："${slug}"`, {
-          file: `src/clubs/${slug}`,
-        });
+        addError(
+          diagnostics,
+          'CLUB_SLUG_NOT_NORMALIZED',
+          `社团目录名必须是规范化小写 slug："${slug}"`,
+          {
+            file: `src/clubs/${slug}`,
+          },
+        );
       }
     } catch (error) {
       addError(diagnostics, 'CLUB_SLUG', (error as Error).message, {
@@ -1452,7 +1451,11 @@ export function analyzeSite(input: RawSiteInput): SiteAnalysis {
     });
   }
 
-  clubs.sort((a, b) => (a.meta.order ?? Number.MAX_SAFE_INTEGER) - (b.meta.order ?? Number.MAX_SAFE_INTEGER) || a.slug.localeCompare(b.slug));
+  clubs.sort(
+    (a, b) =>
+      (a.meta.order ?? Number.MAX_SAFE_INTEGER) - (b.meta.order ?? Number.MAX_SAFE_INTEGER) ||
+      a.slug.localeCompare(b.slug),
+  );
 
   const entries: EntryRecord[] = [];
   const pages: SitePageRecord[] = [];

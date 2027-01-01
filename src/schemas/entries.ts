@@ -1,10 +1,6 @@
 import { z } from 'zod';
 import { typeIsTimed, type EntryType } from './content-types';
-import {
-  fileRefSchema,
-  imageRefSchema,
-  videoRefSchema,
-} from './assets';
+import { fileRefSchema, imageRefSchema, videoRefSchema } from './assets';
 import { seoOverrideSchema, themeOverrideSchema } from './page-meta';
 
 const resourceFields = {
@@ -38,9 +34,14 @@ const eventFields = {
   participants: z.array(z.string()).optional(),
 };
 
+const authorFields = {
+  authors: z.array(z.string()).optional(),
+};
+
 export const activitySchema = z.strictObject({
   ...baseFields,
   type: z.literal('activity'),
+  ...authorFields,
   ...eventFields,
   milestones: z
     .array(
@@ -56,7 +57,7 @@ export const activitySchema = z.strictObject({
 export const workshopSchema = z.strictObject({
   ...baseFields,
   type: z.literal('workshop'),
-  ...eventFields,
+  ...authorFields,
 });
 
 export const gallerySchema = z.strictObject({

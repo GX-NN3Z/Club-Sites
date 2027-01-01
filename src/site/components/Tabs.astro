@@ -4,11 +4,106 @@ import type { ResolvedTabsProps } from '../../schemas/component-props';
 type Props = ResolvedTabsProps;
 const { tabs } = Astro.props;
 ---
+
 <div class="tabs">
-  {tabs.map((tab, index) => (
-    <details open={index === 0}>
-      <summary>{tab.label}</summary>
-      <p>{tab.content}</p>
+  {tabs.map((tab) => (
+    <details class="tabs__fallback" open>
+      <summary class="tabs__label">{tab.label}</summary>
+      <div class="tabs__panel">
+        <p>{tab.content}</p>
+      </div>
     </details>
   ))}
 </div>
+
+<script>
+  type Tab = { button: HTMLButtonElement; panel: HTMLElement };
+
+  let instance = 0;
+
+  document.querySelectorAll<HTMLElement>('.tabs').forEach((group) => {
+    const fallbacks = Array.from(group.children).filter(
+      (child): child is HTMLDetailsElement =>
+        child instanceof HTMLDetailsElement && child.classList.contains('tabs__fallback'),
+    );
+    if (fallbacks.length === 0) return;
+
+    const items = fallbacks.map((details) => ({
+      label: details.querySelector<HTMLElement>(':scope > .tabs__label')?.textContent?.trim() ?? '',
+      panel: details.querySelector<HTMLElement>(':scope > .tabs__panel'),
+    }));
+    // If the no-JS fallback is not the shape we expect, leave it untouched.
+    if (items.some((item) => item.panel === null)) return;
+
+    instance += 1;
+    const tablist = document.createElement('div');
+    tablist.className = 'tabs__tablist';
+    tablist.setAttribute('role', 'tablist');
+    tablist.setAttribute('aria-label', '内容标签页');
+
+    const tabs: Tab[] = [];
+    const panels: HTMLElement[] = [];
+
+    items.forEach((item, index) => {
+      const panel = item.panel as HTMLElement;
+      const base = `tabs-${instance}-${index + 1}`;
+      const tabId = `${base}-tab`;
+      const panelId = `${base}-panel`;
+
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'tabs__tab';
+      button.id = tabId;
+      button.setAttribute('role', 'tab');
+      button.setAttribute('aria-controls', panelId);
+      button.setAttribute('aria-selected', 'false');
+      button.tabIndex = -1;
+      button.textContent = item.label;
+
+      panel.id = panelId;
+      panel.classList.add('tabs__tabpanel');
+      panel.setAttribute('role', 'tabpanel');
+      panel.setAttribute('aria-labelledby', tabId);
+      panel.tabIndex = 0;
+
+      tabs.push({ button, panel });
+      panels.push(panel);
+      tablist.append(button);
+    });
+
+    const activate = (index: number, focus: boolean) => {
+      tabs.forEach((tab, current) => {
+        const selected = current === index;
+        tab.button.setAttribute('aria-selected', String(selected));
+        tab.button.tabIndex = selected ? 0 : -1;
+        tab.panel.hidden = !selected;
+      });
+      if (focus) tabs[index]?.button.focus();
+    };
+
+    tabs.forEach((tab, index) => {
+      tab.button.addEventListener('click', () => activate(index, true));
+    });
+
+    tablist.addEventListener('keydown', (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLButtonElement)) return;
+      const current = tabs.findIndex((tab) => tab.button === target);
+      if (current < 0) return;
+
+      let next = current;
+      if (event.key === 'ArrowRight') next = (current + 1) % tabs.length;
+      else if (event.key === 'ArrowLeft') next = (current - 1 + tabs.length) % tabs.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = tabs.length - 1;
+      else return;
+
+      event.preventDefault();
+      activate(next, true);
+    });
+
+    group.classList.add('tabs--enhanced');
+    group.replaceChildren(tablist, ...panels);
+    activate(0, false);
+  });
+</script>

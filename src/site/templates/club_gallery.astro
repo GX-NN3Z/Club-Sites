@@ -1,43 +1,147 @@
 ---
 import ClubLayout from '../layouts/ClubLayout.astro';
-import type { EntryProps } from '../../schemas/template-props';
 import ImageView from '../components/Image.astro';
+import type { EntryProps } from '../../schemas/template-props';
 
 type Props = EntryProps<'gallery'>;
-const { site, seo, theme, club, entry, media, components } = Astro.props;
-const { Hero, Gallery, Badge } = components;
+const { site, seo, theme, club, entry, media, components, urls } = Astro.props;
+const { Gallery, Badge, Link } = components;
+const clubHref = urls.resolve({ to: 'club-index' });
 ---
-<ClubLayout site={site} club={club} seo={seo} theme={theme} components={components} pageHeading={false}>
-  <article>
-    <Hero title={entry.title} subtitle={entry.summary} cover={entry.cover ?? club.defaultCover} />
-    {entry.tags && entry.tags.length > 0 && (
-      <p class="tags">
-        {entry.tags.map((tag) => <Badge text={tag} />)}
-      </p>
-    )}
-    <Gallery images={entry.images} />
+
+<ClubLayout
+  site={site}
+  club={club}
+  seo={seo}
+  theme={theme}
+  components={components}
+  pageHeading={false}
+  clubHref={clubHref}
+>
+  <article class="gallery-page">
+    <header class="gallery-page__header">
+      <h1>{entry.title}</h1>
+      {entry.summary && <p class="gallery-page__summary">{entry.summary}</p>}
+      {entry.tags && entry.tags.length > 0 && (
+        <p class="tags">
+          {entry.tags.map((tag) => (
+            <Badge text={tag} />
+          ))}
+        </p>
+      )}
+    </header>
+
+    <section class="gallery-page__images" aria-label="图库图片">
+      <Gallery images={entry.images} columns={Math.min(entry.images.length, 3)} />
+    </section>
+
     {media.videos.length > 0 && (
-      <section>
+      <section class="gallery-page__section">
         <h2>视频</h2>
-        <ul>
+        <ul class="media-list">
           {media.videos.map((video) => (
-            <li>
-              {video.poster && <ImageView image={video.poster} />}
-              <a href={video.src} rel="noreferrer">{video.title ?? '观看视频'}</a>
+            <li class="media-list__item">
+              {video.poster && (
+                <div class="media-list__poster">
+                  <ImageView image={video.poster} />
+                </div>
+              )}
+              <a href={video.src} rel="noreferrer">
+                {video.title ?? '观看视频'}
+              </a>
             </li>
           ))}
         </ul>
       </section>
     )}
+
     {media.attachments.length > 0 && (
-      <section>
+      <section class="gallery-page__section">
         <h2>附件</h2>
-        <ul>
+        <ul class="media-list">
           {media.attachments.map((file) => (
-            <li><a href={file.src} download>{file.label ?? '下载附件'}</a></li>
+            <li class="media-list__item">
+              <a href={file.src} download>
+                {file.label ?? '下载附件'}
+              </a>
+            </li>
           ))}
         </ul>
       </section>
     )}
+
+    <nav class="gallery-page__actions" aria-label="页面动作">
+      <Link to={{ to: 'type-list', type: 'gallery' }}>返回图库</Link>
+    </nav>
   </article>
 </ClubLayout>
+
+<style>
+  .gallery-page {
+    display: grid;
+    gap: clamp(1.75rem, 4vw, 3rem);
+  }
+
+  .gallery-page__header {
+    display: grid;
+    gap: 0.6rem;
+    padding-bottom: clamp(1.25rem, 3vw, 2rem);
+    border-bottom: 2px solid var(--color-text);
+  }
+
+  .gallery-page__header h1 {
+    margin: 0;
+    font-size: clamp(2.4rem, 5.5vw, 4.5rem);
+  }
+
+  .gallery-page__summary {
+    max-width: 46ch;
+    margin: 0;
+    color: var(--color-muted);
+    font-size: clamp(1.05rem, 1.6vw, 1.25rem);
+  }
+
+  .gallery-page__images {
+    min-width: 0;
+  }
+
+  .gallery-page__section {
+    display: grid;
+    gap: 0.9rem;
+  }
+
+  .gallery-page__section > h2 {
+    margin: 0;
+  }
+
+  .media-list {
+    display: grid;
+    gap: 0.6rem;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .media-list__item {
+    display: grid;
+    gap: 0.5rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .media-list__poster {
+    max-width: 20rem;
+  }
+
+  .media-list__poster :global(.image-figure) {
+    margin: 0;
+  }
+
+  .gallery-page__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+  }
+</style>

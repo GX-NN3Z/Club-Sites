@@ -19,7 +19,7 @@ whenToUse: 用户需要新增一种内容类型（新的条目目录、字段族
 
 - [docs/TEMPLATE_GUIDE.md](../../../docs/TEMPLATE_GUIDE.md)、[docs/CONTENT_GUIDE.md](../../../docs/CONTENT_GUIDE.md)
 - `src/schemas/content-types.ts`、`src/schemas/entries.ts`、`src/site/content/types.yaml`
-- 现有参照：`src/site/templates/club_activity.astro`、`club_activity_index.astro`（有时间字段的 MDX type）；`club_workshop.astro`、`club_workshop_index.astro`；`club_gallery.astro`、`club_gallery_index.astro`（YAML、无正文）
+- 现有参照：`src/site/templates/club_activity.astro`、`club_activity_index.astro`（有时间字段的 MDX type，事件字段 + `authors`）；`club_workshop.astro`、`club_workshop_index.astro`（文创：无时间字段的 MDX type，`timed:false`、`ordering:'order'`，只有公共字段 + `authors` + 正文）；`club_gallery.astro`、`club_gallery_index.astro`（YAML、无正文）
 - `src/lib/site-model.ts` 中 type/capabilities 的使用、`src/lib/assemble-page.ts` 中排序/“最新”/站点索引逻辑、`tests/` 中相关断言
 
 ## 必须改动的文件
@@ -71,7 +71,7 @@ guide: {
 },
 ```
 
-时间型 type 可复用 `eventFields`（`startAt` 必填、`endAt?`、`duration?`、`location?`、`online?`、`mapLink?`、`hosts?`、`mentors?`、`participants?`），通常设置 `timed: true`、`latest: true`（如果它应出现在“最新”）、`ordering: 'order-then-time'`。
+时间型 type 可复用 `eventFields`（`startAt` 必填、`endAt?`、`duration?`、`location?`、`online?`、`mapLink?`、`hosts?`、`mentors?`、`participants?`），通常设置 `timed: true`、`latest: true`（如果它应出现在“最新”）、`ordering: 'order-then-time'`。需要作者字段时可复用 `entries.ts` 的 `authorFields`（`authors?: string[]`）；当前 `activity` 与 `workshop` 都使用它。
 
 ## 2. 在条目 schema 增加分支
 
@@ -105,7 +105,8 @@ guide:
 
 在 `src/site/templates/` 新建 registry 中声明的两个模板。参照现有文件：
 
-- 有时间、有 MDX 正文的 type：用 `club_activity.astro` / `club_activity_index.astro` 与 `EventDetail` partial 的模式。
+- 有时间、有 MDX 正文的 type：用 `club_activity.astro` / `club_activity_index.astro` 与 `EventDetail` partial（活动专用，含右侧 TOC）的模式。
+- 无时间、有 MDX 正文的 type（如文创）：用 `club_workshop.astro` / `club_workshop_index.astro` 与 `WorkDetail` partial 的模式。
 - YAML、无正文的 type：用 `club_gallery.astro` / `club_gallery_index.astro` 的模式。
 
 详情模板骨架（按需删减）：
@@ -134,7 +135,7 @@ const { Hero } = components;
 </ClubLayout>
 ```
 
-如果详情模板不使用 `Hero`，不要传 `pageHeading={false}`；保留 `ClubLayout` 默认行为，由布局输出页面唯一的 `<h1>`。
+默认模板传 `pageHeading={false}` 并自行输出页面唯一的 `<h1>`（用 `Hero`、详情 partial 的标题或模板内 `<h1>`）；`ClubLayout` 的 `pageHeading` 默认值只作为社团覆盖的兼容兜底。`ClubLayout` 已内置 `ClubSubnav` 到 `subheader`，模板不需要自己再放社团导航。
 
 列表模板骨架：
 
@@ -156,7 +157,9 @@ const { Hero, Card } = components;
   components={components}
   pageHeading={false}
 >
-  <Hero title={data.meta.pluralLabel} subtitle={data.meta.intro || data.meta.listIntro} />
+  <div slot="hero">
+    <Hero title={data.meta.pluralLabel} subtitle={data.meta.intro || data.meta.listIntro} />
+  </div>
   <h2>全部{data.meta.pluralLabel}</h2>
   <div class="card-grid">
     {data.entries.map((entry) => (
@@ -175,7 +178,7 @@ const { Hero, Card } = components;
 模板约束（详见 `docs/TEMPLATE_GUIDE.md`）：
 
 - 模板只接收 `PageContext` 派生的 props；不查询集合、不读路由参数、不拼物理路径、不调用 `render`。
-- 每个输出页面恰好一个 `<h1>` 且标题层级不跳级。带 `Hero` 的页面用 `pageHeading={false}`；`Hero` 在模板中默认输出 `<h1>`。MDX 正文 `<Hero>` 必须写 `headingLevel={2}`。
+- 每个输出页面恰好一个 `<h1>` 且标题层级不跳级。默认模板用 `pageHeading={false}` 并自带唯一 `<h1>`；`Hero` 在模板中默认输出 `<h1>`，通栏 Hero 放在 `<div slot="hero">` 中。MDX 正文 `<Hero>` 必须写 `headingLevel={2}`。
 - 资源/链接通过 `components` 表或已解析的 `entry.cover`、`data.entries[].cover` 使用；`EntrySummary.cover` 已解析，详情中的 `entry` 仍是内容值。
 - 站点模板集是闭合的：多余的全站模板会被 preflight（`TEMPLATE_UNKNOWN`）与 registry 生成拒绝。社团可在 `clubs/{club}/templates/` 覆盖契约内的模板，但不能新增模板名，也不能覆盖 `index`/`about`/`not_found`。
 

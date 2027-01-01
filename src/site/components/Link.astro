@@ -4,4 +4,7 @@ import type { ResolvedLinkProps } from '../../schemas/component-props';
 type Props = ResolvedLinkProps;
 const { to } = Astro.props;
 ---
-<a class="content-link" href={to}><slot /></a>
+
+<a class="content-link" href={to}>
+  <slot />
+</a>

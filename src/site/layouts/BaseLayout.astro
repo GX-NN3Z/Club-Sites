@@ -1,11 +1,20 @@
 ---
+import type { ResolvedTheme, ResolvedSeo } from '../../schemas/page-meta';
 import type { ResolvedNav, SiteView } from '../../schemas/template-props';
-import type { ResolvedSeo, ResolvedTheme } from '../../schemas/page-meta';
+import SiteHeader from '../partials/SiteHeader.astro';
+import SiteFooter from '../partials/SiteFooter.astro';
+import '@fontsource/zcool-qingke-huangyou/400.css';
+import '@fontsource/noto-sans-sc/400.css';
+import '@fontsource/noto-sans-sc/500.css';
+import '@fontsource/noto-sans-sc/700.css';
+import '../styles/site.css';
+import '../styles/components.css';
 
 interface Props {
   site: SiteView;
   seo: ResolvedSeo;
   theme: ResolvedTheme;
+  /** Optional nav override; site pages and club pages both normally use site.nav. */
   nav?: ResolvedNav[];
   /** Omit the canonical link (used by the 404 page, which has no address of its own). */
   noCanonical?: boolean;
@@ -13,14 +22,42 @@ interface Props {
 
 const { site, seo, theme, nav = site.nav, noCanonical = false } = Astro.props;
 const basePath = import.meta.env.BASE_URL;
-const pagePath =
-  Astro.url.pathname === basePath
-    ? Astro.url.pathname
-    : Astro.url.pathname.replace(/\/+$/, '');
+const currentPath = Astro.url.pathname;
+const pagePath = currentPath === basePath ? currentPath : currentPath.replace(/\/+$/, '');
 const canonical = noCanonical ? undefined : new URL(pagePath, Astro.site ?? Astro.url).href;
-const ogImage = seo.ogImageUrl
-  ? new URL(seo.ogImageUrl, Astro.site ?? Astro.url).href
-  : undefined;
+const ogImage = seo.ogImageUrl ? new URL(seo.ogImageUrl, Astro.site ?? Astro.url).href : undefined;
+
+function parseHex(color: string): [number, number, number] | undefined {
+  let value = color.replace('#', '');
+  if (value.length === 3 || value.length === 4) {
+    value = value
+      .slice(0, 3)
+      .split('')
+      .map((part) => part + part)
+      .join('');
+  }
+  if (value.length < 6 || !/^[0-9a-f]{6}$/i.test(value.slice(0, 6))) return undefined;
+  return [
+    Number.parseInt(value.slice(0, 2), 16),
+    Number.parseInt(value.slice(2, 4), 16),
+    Number.parseInt(value.slice(4, 6), 16),
+  ];
+}
+
+function relativeLuminance(rgb: [number, number, number]): number {
+  const [r, g, b] = rgb.map((channel) => {
+    const value = channel / 255;
+    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function readableColor(background: string): string {
+  const rgb = parseHex(background);
+  if (!rgb) return '#ffffff';
+  return relativeLuminance(rgb) > 0.18 ? '#141814' : '#ffffff';
+}
+
 const cssVars = [
   `--color-primary:${theme.primary}`,
   `--color-accent:${theme.accent}`,
@@ -28,8 +65,11 @@ const cssVars = [
   `--color-surface:${theme.surface}`,
   `--color-text:${theme.text}`,
   `--color-muted:${theme.muted}`,
+  `--color-on-primary:${readableColor(theme.primary)}`,
+  `--color-on-accent:${readableColor(theme.accent)}`,
 ].join(';');
 ---
+
 <!doctype html>
 <html lang="zh-CN" style={cssVars}>
   <head>
@@ -37,6 +77,7 @@ const cssVars = [
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{seo.title}</title>
     <meta name="description" content={seo.description} />
+    <meta name="theme-color" content={theme.primary} />
     {seo.noindex && <meta name="robots" content="noindex" />}
     {canonical && <link rel="canonical" href={canonical} />}
     {site.icon && <link rel="icon" href={site.icon} />}
@@ -48,68 +89,17 @@ const cssVars = [
     <meta name="twitter:card" content={ogImage ? 'summary_large_image' : 'summary'} />
   </head>
   <body>
-    <header class="site-header">
-      <a class="site-brand" href={site.homeHref}>{site.name}</a>
-      <nav aria-label="站点导航">
-        {nav.map((item) => <a href={item.href}>{item.label}</a>)}
-      </nav>
-    </header>
-    <main class="site-main">
-      <slot />
+    <a class="skip-link" href="#main-content">
+      跳到正文
+    </a>
+    <SiteHeader site={site} nav={nav} currentPath={currentPath} />
+    <slot name="subheader" />
+    <main id="main-content" class="site-main">
+      <slot name="hero" />
+      <div class="page-content">
+        <slot />
+      </div>
     </main>
-    {site.footer && <footer class="site-footer">{site.footer}</footer>}
+    <SiteFooter site={site} />
   </body>
 </html>
-
-<style is:global>
-  :root { color-scheme: light; }
-  body {
-    margin: 0;
-    background: var(--color-background);
-    color: var(--color-text);
-    font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans SC", sans-serif;
-    line-height: 1.65;
-  }
-  a { color: var(--color-primary); }
-  .site-header, .site-main, .site-footer { max-width: 960px; margin: 0 auto; padding: 1rem 1.25rem; }
-  .site-header { display: flex; justify-content: space-between; gap: 1rem; align-items: center; border-bottom: 1px solid color-mix(in srgb, var(--color-muted) 30%, transparent); }
-  .site-header nav { display: flex; gap: 1rem; flex-wrap: wrap; }
-  .site-brand { font-weight: 700; text-decoration: none; }
-  .site-footer { color: var(--color-muted); font-size: 0.875rem; border-top: 1px solid color-mix(in srgb, var(--color-muted) 30%, transparent); }
-  .hero { display: grid; gap: 1rem; padding: 1rem 0 2rem; }
-  .hero-copy h1, .hero-copy h2 { margin: 0 0 0.5rem; }
-  .hero-actions { display: flex; gap: 1rem; }
-  .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1rem; margin: 1rem 0; }
-  .card { border: 1px solid color-mix(in srgb, var(--color-muted) 30%, transparent); border-radius: 0.75rem; background: var(--color-surface); overflow: hidden; }
-  .card-body { padding: 0.75rem 1rem; }
-  .card-meta { color: var(--color-muted); font-size: 0.75rem; margin: 0; }
-  .badge { display: inline-block; padding: 0.15rem 0.55rem; border-radius: 999px; background: color-mix(in srgb, var(--color-primary) 15%, transparent); font-size: 0.8rem; }
-  .badge-accent { background: color-mix(in srgb, var(--color-accent) 25%, transparent); }
-  .badge-success { background: #dcfce7; color: #166534; }
-  .tags { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.75rem 0; }
-  .prose { max-width: 72ch; }
-  .prose > :first-child { margin-top: 0; }
-  .prose h2 { margin: 1.5rem 0 0.5rem; }
-  .prose p { margin: 0.75rem 0; }
-  .prose ul, .prose ol { padding-left: 1.25rem; }
-  .prose img { max-width: 100%; height: auto; }
-  .prose pre { overflow-x: auto; }
-  .gallery { display: grid; grid-template-columns: repeat(var(--gallery-columns, 3), minmax(0, 1fr)); gap: 0.75rem; }
-  .image-figure { margin: 0; }
-  .image-figure img { width: 100%; height: auto; border-radius: 0.5rem; display: block; }
-  .image-figure figcaption { color: var(--color-muted); font-size: 0.8rem; }
-  .timeline { padding-left: 1.25rem; }
-  .member-list { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 1rem; }
-  .club-hero { display: flex; gap: 1rem; align-items: center; padding: 1rem 0; }
-  .club-hero img { width: 64px; height: 64px; object-fit: contain; }
-  .club-name { margin: 0 0 0.25rem; font-size: 1.25rem; font-weight: 700; }
-  .club-layout main { padding-top: 0; }
-  .cta { border: 1px solid color-mix(in srgb, var(--color-primary) 35%, transparent); border-radius: 0.75rem; padding: 1rem 1.25rem; margin: 1rem 0; background: var(--color-surface); }
-  .code-block { margin: 1rem 0; }
-  .code-block figcaption { color: var(--color-muted); font-size: 0.8rem; margin-bottom: 0.35rem; }
-  .code-block pre { background: var(--color-surface); border: 1px solid color-mix(in srgb, var(--color-muted) 30%, transparent); border-radius: 0.5rem; padding: 0.85rem; overflow-x: auto; }
-  .data-table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
-  .data-table th, .data-table td { border: 1px solid color-mix(in srgb, var(--color-muted) 30%, transparent); padding: 0.4rem 0.6rem; text-align: left; }
-  .tabs { margin: 1rem 0; }
-  .tabs details { border: 1px solid color-mix(in srgb, var(--color-muted) 30%, transparent); border-radius: 0.5rem; padding: 0.6rem 0.85rem; margin-bottom: 0.5rem; }
-</style>

@@ -25,9 +25,9 @@ whenToUse: 开始任何 club-site 仓库任务时；不确定权限、分支、P
 
 ## 项目结构（主干）
 
-- `src/clubs/{club}/`：一个社团的隔离单元。
+- `src/clubs/{club}/`：一个社团的隔离单元（当前仓库**没有** `src/clubs/`；演示社团在 `tests/fixtures/site/clubs/`，只作为测试夹具，不在站点构建中）。
   - `meta.yaml`：社团身份、简介、主题、导航、成员、关联链接、`order`、默认封面 alt、SEO 覆盖。
-  - `content/entries/{type-dir}/`：条目（`activity`/`workshop` 为 `.md`/`.mdx`，`gallery` 为 `.yaml`）。
+  - `content/entries/{type-dir}/`：条目（`activity` 活动、`workshop` 文创，均为 `.md`/`.mdx`；`gallery` 为 `.yaml`）。
   - `content/pages/about.(md|mdx)`：可选的社团 about 富文本页。
   - `content/assets/entries/{id}/`：条目私有资源；`content/assets/shared/`：社团共享资源。
   - `content/_drafts/`、`content/_archive/`、`content/_examples/`：可选目录；语义见 create-content 与 manage skill。
@@ -35,14 +35,14 @@ whenToUse: 开始任何 club-site 仓库任务时；不确定权限、分支、P
 - `src/site/`：全站层。
   - `content/meta.yaml`、`content/types.yaml`；`content/pages/index.(md|mdx)`、`content/pages/about.(md|mdx)`。
   - `content/assets/`（`brand/`、`shared/` 等全站共享资源）；`content/_drafts/`、`content/_examples/`。
-  - `templates/`（全站模板集）、`components/`（12 个全站组件的实现）、`layouts/`、`partials/`。
+  - `templates/`（全站模板集）、`components/`（12 个全站组件的实现）、`layouts/`（`BaseLayout`/`ClubLayout`）、`partials/`（`SiteHeader`、`SiteFooter`、`ClubWall`、`TypeDirectory`、`ClubSubnav`、`EventDetail`、`WorkDetail`、`EntryByline` 与 `entry-credits.ts` 等）、`styles/`（`site.css`、`components.css`）。
 - `src/schemas/`：契约。`content-types.ts`（type registry）、`entries.ts`（条目 schema）、`template-props.ts`（模板上下文/契约映射）、`component-props.ts`（组件内容/resolved 契约）、`assets.ts`、`links.ts`、meta/page schema、`contract-check.ts`。
 - `src/lib/`：loader、`SiteModel`/preflight、页面装配、registry 生成、组件绑定、资源/链接/MDX 校验、路径策略、`SITE_URL` 解析等。
 - `src/pages/`：极薄路由（`index`、`about`、`[...path]`、`404`、`sitemap.xml.ts`、`robots.txt.ts`）。
 - `src/generated/registry.ts`：生成的模板/组件 registry，不手改。
 - `docs/`：`DESIGN.md`、内容/模板/组件/资源指南、`docs/README.md` 与用户文档。
 - `scripts/`：registry 生成、独立 preflight、Git 钩子与媒体/大小检查。
-- `tests/`：单元测试、契约类型检查、构建测试；`spec/`：流程规范；`.github/workflows/`：CI/CodeQL 与部署工作流；`.agents/skills/`：本仓库 skills；`AGENTS.md`：根入口。
+- `tests/`：单元测试、契约类型检查、构建测试；`tests/fixtures/site/clubs/` 是演示社团（robotics、photography）测试夹具，`tests/helpers/club-fixtures.ts` 的 `installClubFixtures(root)` 把夹具叠加到临时构建根的 `src/clubs/`；`spec/`：流程规范；`.github/workflows/`：CI/CodeQL 与部署工作流；`.agents/skills/`：本仓库 skills；`AGENTS.md`：根入口。
 - 根配置：`astro.config.ts`、`src/content.config.ts`、`.githooks/`、`.gitallowed`、`package.json`。
 
 ## Skills 索引
@@ -74,7 +74,7 @@ AI 权限（最终约定，优先于 DESIGN §8 的旧“AI 助手”行）：
 
 ## 分支、worktree、PR、审查与合并
 
-- **内容改动**走 `club/<slug>` 长期分支与 `../club-site-<club>` worktree（例如 `git worktree add ../club-site-robotics club/robotics`）；合入后在该社团分支执行 `git fetch origin && git merge origin/main`，不 force-push。
+- **内容改动**走 `club/<slug>` 长期分支与 `../club-site-<club>` worktree（例如 `git worktree add ../club-site-<club> club/<club>`，`<club>` 换为社团 slug）；合入后在该社团分支执行 `git fetch origin && git merge origin/main`，不 force-push。
 - **维护改动**从 `main` 切 `maint/<topic>` 短生命周期分支与 `../club-site-maint-<topic>` worktree；PR 合入后删除分支和 worktree，不需要 merge main 回长期分支。含社团模板覆盖、社团 `meta.yaml`、共享资源、站点页、文档、部署、新增/移除社团。
 - 所有 PR 目标为 `main`。PR 以 **merge commit** 合并；不依赖 squash/rebase 改写历史。`main` 要求至少 **1 个必需批准** 和必需的 CI 检查，管理员不可绕过；只有维护者合并。
 - **分支必须保持最新**：分支保护包含“要求分支最新 + 推送新提交后过期批准失效”。`club/<slug>` 上的 PR 合并前若落后 `main`，先在该社团分支执行 `git fetch origin && git merge origin/main` 并推送（不 force-push），再等待 CI 与批准；`maint/<topic>` 上的 PR 同理从 `main` 同步后重跑 CI/等待批准。推送新提交会使过期批准失效，需重新获得批准；内容有实质变化时重新请内容审查者确认，维护者不要用旧结论合并。内容 PR 的合并仍由维护者执行。
@@ -107,19 +107,19 @@ AI 权限（最终约定，优先于 DESIGN §8 的旧“AI 助手”行）：
 
 ## 文档与 skills 同步
 
-| 改动                                   | 至少同步                                                                                                                                                                     |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 新增/修改 type、capabilities、模板契约 | `docs/DESIGN.md`（类型表/扩展清单）、`docs/CONTENT_GUIDE.md`、`docs/TEMPLATE_GUIDE.md`（如行为变化）、`README.md`（类型/页面/测试计数）、对应 `tests/`、必要时本 skills 索引 |
-| 新增/修改组件或社团覆盖                | `docs/COMPONENT_GUIDE.md`、`README.md`（组件清单/计数）、`docs/CONTENT_GUIDE.md`（若 MDX 可用）、`docs/TEMPLATE_GUIDE.md`（若影响标题层级）、对应 `tests/`                   |
-| 条目/社团/资源规则或删除流程变化       | `docs/CONTENT_GUIDE.md`、`docs/ASSET_GUIDE.md`、`README.md`、本 skills 与 `AGENTS.md`                                                                                        |
-| 流程/角色/分支/审查/部署变化           | `spec/`、`docs/README.md` 与用户文档、本 skill、`AGENTS.md`                                                                                                                  |
-| skills/AGENTS 自身变化                 | 保持简短、可路由；不要复制整篇指南；检查 skill 名与目录一致                                                                                                                  |
+| 改动                                   | 至少同步                                                                                                                                                                                         |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 新增/修改 type、capabilities、模板契约 | `docs/DESIGN.md`（类型表/扩展清单）、`docs/CONTENT_GUIDE.md`、`docs/TEMPLATE_GUIDE.md`（如行为变化）、`README.md`（类型/页面/构建产物说明；不写死测试计数）、对应 `tests/`、必要时本 skills 索引 |
+| 新增/修改组件或社团覆盖                | `docs/COMPONENT_GUIDE.md`、`README.md`（组件清单）、`docs/CONTENT_GUIDE.md`（若 MDX 可用）、`docs/TEMPLATE_GUIDE.md`（若影响标题层级）、对应 `tests/`                                            |
+| 条目/社团/资源规则或删除流程变化       | `docs/CONTENT_GUIDE.md`、`docs/ASSET_GUIDE.md`、`README.md`、本 skills 与 `AGENTS.md`                                                                                                            |
+| 流程/角色/分支/审查/部署变化           | `spec/`、`docs/README.md` 与用户文档、本 skill、`AGENTS.md`                                                                                                                                      |
+| skills/AGENTS 自身变化                 | 保持简短、可路由；不要复制整篇指南；检查 skill 名与目录一致                                                                                                                                      |
 
-README 的“当前实现/测试计数”与页面数量断言（如 `tests/build-slice.test.ts`）会随真实内容变化；为有意的行为变化更新它们，不要为了通过测试删弱断言。
+README 的“当前实现”与页面数量断言（如 `tests/build-slice.test.ts`）会随真实内容变化；测试计数以 `pnpm test` 输出为准，不写死在 README/DESIGN 里。为有意的行为变化更新测试与文档，不要为了通过测试删弱断言。
 
 ## 删除操作
 
 - 删除条目或社团前必须取得用户明确确认（说明确切 slug/type/id 与将删除的路径）；含义不清时先追问。
 - 条目：内容创作者可在自己社团范围内，经用户明确确认后执行（AI 必须先取得明确确认）；先把条目文件移到 `content/_archive/` 的约定路径，同时把 `content/assets/entries/{id}/` 一起移出可扫描路径；确认后再物理删除归档文件。不能留下私有资源目录残留（会触发 `ORPHAN_PRIVATE_ASSET`）。
-- 社团：确认后删除整个 `src/clubs/<slug>/` 目录，并清理站点/社团导航、其它内容中的链接、测试/文档引用与 `.gitallowed` 中的精确路径；运行 `pnpm check`。
+- 社团：确认后删除整个 `src/clubs/<slug>/` 目录，并清理站点/社团导航、其它内容中的链接、测试/文档引用与 `.gitallowed` 中的精确路径；运行 `pnpm check`。若删除对象是 `tests/fixtures/site/clubs/` 中的演示夹具，同时更新依赖它的构建断言，不要删弱断言。
 - 两步流程与批量移动/id/slug 风险见 [manage-clubs-and-entries](../manage-clubs-and-entries/SKILL.md)。

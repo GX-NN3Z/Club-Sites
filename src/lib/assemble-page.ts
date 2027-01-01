@@ -1,9 +1,5 @@
 import type { AstroComponentFactory } from 'astro/runtime/server/index.js';
-import {
-  TYPE_KEYS,
-  typeIsLatest,
-  typeOrdering,
-} from '../schemas/content-types';
+import { TYPE_KEYS, typeIsLatest, typeOrdering } from '../schemas/content-types';
 import { isTimedEntry } from '../schemas/entries';
 import type { ImageRef, ResolvedImage } from '../schemas/assets';
 import type { LinkTarget } from '../schemas/links';
@@ -11,12 +7,15 @@ import type {
   ClubIndexData,
   ClubSummary,
   ClubView,
+  ContentHeading,
   EntryMedia,
   EntrySummary,
   MdxContent,
   PageContext,
   PageServices,
   SiteIndexData,
+  SiteTypeClub,
+  SiteTypeGroup,
   SiteView,
   TypeGroup,
   TypeListData,
@@ -37,7 +36,9 @@ export type Registry = {
   clubComponents: Record<string, Record<string, AstroComponentFactory>>;
 };
 
-export type RenderContent = (entry: unknown) => Promise<{ Content: MdxContent }>;
+export type RenderContent = (
+  entry: unknown,
+) => Promise<{ Content: MdxContent; headings: ContentHeading[] }>;
 
 export type AssembleDeps = {
   registry: Registry;
@@ -78,7 +79,10 @@ function compareLatest(entries: EntryRecord[], timeZone: string): EntryRecord[] 
 
 function resolveForScope(
   model: SiteModel,
-  scope: { scope: 'entry'; club: string; entryId: string } | { scope: 'club'; club: string } | { scope: 'site' },
+  scope:
+    | { scope: 'entry'; club: string; entryId: string }
+    | { scope: 'club'; club: string }
+    | { scope: 'site' },
   ref: ImageRef,
 ): ResolvedImage {
   return new AssetResolver({
@@ -94,7 +98,11 @@ function resolveSummaryCover(
   club: ClubRecord | undefined,
 ): ResolvedImage | undefined {
   if (entry.data.cover) {
-    return resolveForScope(model, { scope: 'entry', club: entry.club, entryId: entry.id }, entry.data.cover);
+    return resolveForScope(
+      model,
+      { scope: 'entry', club: entry.club, entryId: entry.id },
+      entry.data.cover,
+    );
   }
   if (club?.defaultCover) {
     return resolveForScope(model, { scope: 'club', club: club.slug }, club.defaultCover);
@@ -115,7 +123,9 @@ function imageUrl(image: ResolvedImage): string {
   return typeof image.src === 'string' ? image.src : image.src.src;
 }
 
-function toPageMeta(data: SiteModel['pages'][number]['data'] | undefined): PageMetaInput | undefined {
+function toPageMeta(
+  data: SiteModel['pages'][number]['data'] | undefined,
+): PageMetaInput | undefined {
   if (!data) return undefined;
   return { title: data.title, summary: data.summary, theme: data.theme, seo: data.seo };
 }
@@ -151,6 +161,8 @@ function resolveSeoImage(
 function toSummary(entry: EntryRecord, model: SiteModel, club?: ClubRecord): EntrySummary {
   const base = entry.data;
   const startAt = isTimedEntry(entry.data) ? entry.data.startAt : undefined;
+  const authors = 'authors' in base ? base.authors : undefined;
+  const summaryClub = club ?? model.clubs.find((item) => item.slug === entry.club);
   const to: LinkTarget = {
     to: 'entry',
     type: entry.type,
@@ -160,6 +172,8 @@ function toSummary(entry: EntryRecord, model: SiteModel, club?: ClubRecord): Ent
   return {
     id: entry.id,
     type: entry.type,
+    club: entry.club,
+    clubName: summaryClub?.meta.name ?? entry.club,
     title: base.title,
     summary: base.summary,
     cover: resolveSummaryCover(model, entry, club),
@@ -167,11 +181,15 @@ function toSummary(entry: EntryRecord, model: SiteModel, club?: ClubRecord): Ent
     startAtLabel: startAt ? formatSiteDateTime(startAt, model.site.timezone) : undefined,
     order: base.order,
     tags: base.tags,
+    authors,
     to,
   };
 }
 
-function createSiteView(model: SiteModel, linkResolver: ReturnType<typeof createLinkResolver>): SiteView {
+function createSiteView(
+  model: SiteModel,
+  linkResolver: ReturnType<typeof createLinkResolver>,
+): SiteView {
   const icon = model.siteIcon
     ? imageUrl(resolveForScope(model, { scope: 'site' }, model.siteIcon))
     : undefined;
@@ -185,6 +203,10 @@ function createSiteView(model: SiteModel, linkResolver: ReturnType<typeof create
       const href = linkResolver.resolveNav(item.to);
       return href === undefined ? [] : [{ label: item.label, href }];
     }),
+    clubs: model.clubs.map((club) => ({
+      label: club.meta.name,
+      href: linkResolver.resolve({ to: 'club-index', club: club.slug }),
+    })),
     footer: model.site.footer,
     externalImageHosts: model.site.externalImageHosts,
   };
@@ -212,13 +234,10 @@ function createClubView(
   };
 }
 
-function mergeComponents(
-  registry: Registry,
-  club?: string,
-): Record<string, AstroComponentFactory> {
+function mergeComponents(registry: Registry, club?: string): Record<string, AstroComponentFactory> {
   return {
     ...registry.siteComponents,
-    ...(club ? registry.clubComponents[club] ?? {} : {}),
+    ...(club ? (registry.clubComponents[club] ?? {}) : {}),
   };
 }
 
@@ -255,12 +274,14 @@ export async function assemblePage(
   const linkResolver = createLinkResolver(
     {
       clubs: model.clubs.map((club) => ({ slug: club.slug })),
-      entries: model.entries.filter((entry) => !entry.example).map((entry) => ({
-        id: entry.id,
-        slug: entry.slug,
-        club: entry.club,
-        type: entry.type,
-      })),
+      entries: model.entries
+        .filter((entry) => !entry.example)
+        .map((entry) => ({
+          id: entry.id,
+          slug: entry.slug,
+          club: entry.club,
+          type: entry.type,
+        })),
     },
     policy,
   );
@@ -286,10 +307,12 @@ export async function assemblePage(
     return { assets, urls, components };
   };
 
-  async function rendered(entry: unknown): Promise<MdxContent | undefined> {
-    if (!entry) return undefined;
+  async function rendered(
+    entry: unknown,
+  ): Promise<{ content?: MdxContent; headings: ContentHeading[] }> {
+    if (!entry) return { headings: [] };
     const result = await deps.renderContent(entry);
-    return result.Content;
+    return { content: result.Content, headings: result.headings ?? [] };
   }
 
   const baseServices = (bound: ReturnType<typeof bind>): Omit<PageServices, 'theme' | 'seo'> => ({
@@ -312,14 +335,14 @@ export async function assemblePage(
       fallbackTitle: data?.title ?? model.site.name,
       resolveOgImage: (ref, layer) => resolveSeoImage(model, ref, layer, {}),
     });
-    const content = await rendered(page?.contentEntry);
+    const { content, headings } = await rendered(page?.contentEntry);
     const services = { ...baseServices(bound), theme, seo };
     if (route.page === 'index') {
-      const siteData = buildSiteIndexData(model, deps.now);
-      return { ...services, kind: 'site', page: 'index', data: siteData, content };
+      const siteData = buildSiteIndexData(model, deps.now, linkResolver);
+      return { ...services, kind: 'site', page: 'index', data: siteData, content, headings };
     }
     if (!content) throw new Error('站点页 "about" 缺少 MDX 内容');
-    return { ...services, kind: 'site', page: 'about', content };
+    return { ...services, kind: 'site', page: 'about', content, headings };
   }
 
   if (route.kind === 'club') {
@@ -345,9 +368,7 @@ export async function assemblePage(
         data: buildClubIndexData(model, club),
       };
     }
-    const aboutPage = model.clubPages.find(
-      (page) => page.club === club.slug && !page.example,
-    );
+    const aboutPage = model.clubPages.find((page) => page.club === club.slug && !page.example);
     // Optional rich-text about page contributes its own meta; without one the
     // page falls back to the club intro and the `关于 {club}` title.
     const pageMeta: PageMetaInput = {
@@ -364,7 +385,7 @@ export async function assemblePage(
       fallbackTitle: `关于 ${club.meta.name}`,
       resolveOgImage: (ref, layer) => resolveSeoImage(model, ref, layer, { club }),
     });
-    const content = await rendered(aboutPage?.contentEntry);
+    const { content, headings } = await rendered(aboutPage?.contentEntry);
     const data: ClubAboutData = { members: club.meta.members, links: club.meta.links };
     return {
       ...baseServices(bound),
@@ -375,6 +396,7 @@ export async function assemblePage(
       page: 'about',
       data,
       content,
+      headings,
     };
   }
 
@@ -386,8 +408,7 @@ export async function assemblePage(
     const meta = model.types[route.type];
     const entries = compareOrdered(
       model.entries.filter(
-        (entry) =>
-          !entry.example && entry.club === club.slug && entry.type === route.type,
+        (entry) => !entry.example && entry.club === club.slug && entry.type === route.type,
       ),
       model.site.timezone,
     );
@@ -440,10 +461,7 @@ export async function assemblePage(
   if (!club) throw new Error(`社团 "${route.club}" 不存在`);
   const entry = model.entries.find(
     (item) =>
-      !item.example &&
-      item.club === club.slug &&
-      item.type === route.type &&
-      item.id === route.id,
+      !item.example && item.club === club.slug && item.type === route.type && item.id === route.id,
   );
   if (!entry) throw new Error(`条目 "${route.id}" 不存在`);
   const clubView = createClubView(club, linkResolver);
@@ -461,7 +479,7 @@ export async function assemblePage(
     fallbackTitle: entry.data.title,
     resolveOgImage: (ref, layer) => resolveSeoImage(model, ref, layer, { club, entry }),
   });
-  const content = await rendered(entry.contentEntry);
+  const { content, headings } = await rendered(entry.contentEntry);
   const media = resolveEntryMedia(model, entry);
   return {
     ...baseServices(bound),
@@ -471,23 +489,27 @@ export async function assemblePage(
     kind: 'entry',
     entry: entry.data,
     content,
+    headings,
     media,
   };
 }
 
-function buildSiteIndexData(model: SiteModel, nowDate: Date): SiteIndexData {
+function buildSiteIndexData(
+  model: SiteModel,
+  nowDate: Date,
+  linkResolver: ReturnType<typeof createLinkResolver>,
+): SiteIndexData {
   const clubs: ClubSummary[] = model.clubs.map((club) => ({
     slug: club.slug,
     name: club.meta.name,
     intro: club.meta.intro,
     logo: resolveClubImage(model, club, club.logo),
     defaultCover: resolveClubImage(model, club, club.defaultCover),
+    theme: resolveTheme(model.site, club.meta),
     to: { to: 'club-index', club: club.slug },
   }));
 
-  const events = model.entries.filter(
-    (entry) => !entry.example && isTimedEntry(entry.data),
-  );
+  const events = model.entries.filter((entry) => !entry.example && isTimedEntry(entry.data));
   const now = nowDate.getTime();
   const upcoming: EntryRecord[] = [];
   const recentPast: EntryRecord[] = [];
@@ -503,17 +525,34 @@ function buildSiteIndexData(model: SiteModel, nowDate: Date): SiteIndexData {
 
   const bySlug = new Map(model.clubs.map((club) => [club.slug, club]));
 
+  const byType: SiteTypeGroup[] = TYPE_KEYS.map((type) => ({
+    type,
+    meta: model.types[type],
+    clubs: model.clubs.flatMap((club) => {
+      const hasEntries = model.entries.some(
+        (entry) => !entry.example && entry.club === club.slug && entry.type === type,
+      );
+      if (!hasEntries) return [];
+      return [
+        {
+          label: club.meta.name,
+          href: linkResolver.resolve({ to: 'type-list', type, club: club.slug }),
+          logo: resolveClubImage(model, club, club.logo),
+        } satisfies SiteTypeClub,
+      ];
+    }),
+  }));
+
   return {
     clubs,
     upcoming: upcoming.map((entry) => toSummary(entry, model, bySlug.get(entry.club))),
     recentPast: recentPast.map((entry) => toSummary(entry, model, bySlug.get(entry.club))),
+    byType,
   };
 }
 
 function buildClubIndexData(model: SiteModel, club: ClubRecord): ClubIndexData {
-  const entries = model.entries.filter(
-    (entry) => !entry.example && entry.club === club.slug,
-  );
+  const entries = model.entries.filter((entry) => !entry.example && entry.club === club.slug);
   const featured = compareOrdered(entries, model.site.timezone).map((entry) =>
     toSummary(entry, model, club),
   );
@@ -541,15 +580,10 @@ function buildClubIndexData(model: SiteModel, club: ClubRecord): ClubIndexData {
 }
 
 export function getCatchAllRoutes(model: SiteModel): RouteSpec[] {
-  return model.routes.filter(
-    (route) => route.kind !== 'site' && route.kind !== 'not-found',
-  );
+  return model.routes.filter((route) => route.kind !== 'site' && route.kind !== 'not-found');
 }
 
-export function getTemplate(
-  registry: TemplateRegistry,
-  route: RouteSpec,
-): AstroComponentFactory {
+export function getTemplate(registry: TemplateRegistry, route: RouteSpec): AstroComponentFactory {
   if (route.kind === 'site' || route.kind === 'not-found') {
     const template = registry.siteTemplates[route.template];
     if (!template) throw new Error(`缺少模板 "${route.template}"`);

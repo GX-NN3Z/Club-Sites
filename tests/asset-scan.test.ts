@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { scanAssetFiles } from '../src/lib/site-files';
+
+const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 
 let root = '';
 
@@ -34,5 +37,13 @@ describe('scanAssetFiles', () => {
       logical: 'ok.png',
       filePath: 'src/clubs/robotics/content/assets/shared/ok.png',
     });
+  });
+
+  it('scans only the real site tree, never the test-only club fixtures', async () => {
+    const files = await scanAssetFiles(repoRoot);
+    expect(files.length).toBeGreaterThan(0);
+    expect(files.some((file) => file.filePath.startsWith('tests/fixtures/'))).toBe(false);
+    expect(files.some((file) => file.scope !== 'site')).toBe(false);
+    expect(files.every((file) => file.filePath.startsWith('src/site/'))).toBe(true);
   });
 });
