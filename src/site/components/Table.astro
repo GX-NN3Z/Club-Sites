@@ -4,14 +4,25 @@ import type { ResolvedTableProps } from '../../schemas/component-props';
 type Props = ResolvedTableProps;
 const { headers, rows, caption } = Astro.props;
 ---
-<table class="data-table">
-  {caption && <caption>{caption}</caption>}
-  <thead>
-    <tr>{headers.map((header) => <th>{header}</th>)}</tr>
-  </thead>
-  <tbody>
-    {rows.map((row) => (
-      <tr>{row.map((cell) => <td>{cell}</td>)}</tr>
-    ))}
-  </tbody>
-</table>
+
+<div class="table-scroll" role="region" aria-label={caption ?? '数据表格'} tabindex="0">
+  <table class="data-table">
+    {caption && <caption>{caption}</caption>}
+    <thead>
+      <tr>
+        {headers.map((header) => (
+          <th scope="col">{header}</th>
+        ))}
+      </tr>
+    </thead>
+    <tbody>
+      {rows.map((row) => (
+        <tr>
+          {row.map((cell) => (
+            <td>{cell}</td>
+          ))}
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>

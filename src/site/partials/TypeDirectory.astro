@@ -1,0 +1,64 @@
+---
+import type { SiteTypeGroup } from '../../schemas/template-props';
+
+interface Props {
+  groups: SiteTypeGroup[];
+}
+
+const { groups } = Astro.props;
+---
+
+<section class="section type-directory" id="types" aria-labelledby="type-directory-title">
+  <div class="section__header">
+    <h2 class="section__title" id="type-directory-title">
+      按类型找社团
+    </h2>
+  </div>
+
+  <div class="type-directory__grid">
+    {groups.map((group) => (
+      <article class="type-group">
+        <h3 class="type-group__title">{group.meta.pluralLabel}</h3>
+        {group.meta.intro && <p class="type-group__intro">{group.meta.intro}</p>}
+        <ul class="type-group__links">
+          {group.clubs.map((club) => (
+            <li>
+              <a href={club.href}>{club.label}</a>
+            </li>
+          ))}
+        </ul>
+      </article>
+    ))}
+  </div>
+</section>
+
+<style>
+  .type-directory__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: clamp(1.5rem, 4vw, 3rem);
+  }
+
+  .type-group {
+    padding-top: 0.85rem;
+    border-top: 2px solid var(--color-text);
+  }
+
+  .type-group__title {
+    margin: 0 0 0.35rem;
+  }
+
+  .type-group__intro {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 0.92rem;
+  }
+
+  .type-group__links {
+    display: grid;
+    gap: 0.35rem;
+    padding: 0;
+    margin: 1rem 0 0;
+    list-style: none;
+  }
+</style>

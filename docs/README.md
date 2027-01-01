@@ -44,7 +44,8 @@
 
 ## 先记住的几条
 
-- 当前 `src/**/content/` 下的内容全部是测试/演示用示例；换成真实内容后需按实际社团重新校验。部署前用仓库变量 `SITE_URL` 指定生产 URL（本地/未设置时构建会回退 `https://example.com`）。
+- 当前仓库**没有演示社团**：`src/clubs/` 不存在，站点只有站点页；演示社团（robotics、photography）只作为 `tests/fixtures/site/clubs/` 的测试夹具，由测试在临时副本里叠加。部署前用仓库变量 `SITE_URL` 指定生产 URL（本地/未设置时构建会回退 `https://example.com`）。
+- 三种内容 type：`activity`（活动，有时间/地点等事件字段）、`workshop`（显示名**文创**，无事件字段，可填 `authors`，不参与 latest/upcoming）、`gallery`（图库，YAML、无正文）。
 - 内容以仓库为唯一来源；不手工修改 `src/generated/registry.ts`，不绕过契约、pre-commit 或 CI。
 - `main` 只通过 PR 合入；不直推、不强推、不使用 `--no-verify`；合并由维护者执行。
 - 仓库按公开仓库使用：PR、PR 评论（包括 workflow 自动贴的预览链接评论）对公众可见；预览内容本身由 Cloudflare Access 保护。不要在公开 PR 评论、描述或提交里写邮箱、Access 白名单、token 或敏感内容。

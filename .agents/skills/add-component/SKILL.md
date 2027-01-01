@@ -20,7 +20,7 @@ whenToUse: 用户要新增可注入 MDX 的组件、给某社团覆盖全站组�
 - [docs/COMPONENT_GUIDE.md](../../../docs/COMPONENT_GUIDE.md)、[docs/TEMPLATE_GUIDE.md](../../../docs/TEMPLATE_GUIDE.md)
 - `src/schemas/component-props.ts`、`src/lib/bind-components.ts`、`src/lib/registry-generator.ts`、`src/schemas/contract-check.ts`
 - `src/site/components/` 现有实现（当前 12 个：`Hero`、`Card`、`Badge`、`Gallery`、`Image`、`Link`、`Timeline`、`MemberList`、`CTA`、`CodeBlock`、`Table`、`Tabs`）
-- `clubs/{club}/components/` 的覆盖/专属现状（示例：`clubs/robotics/components/Badge.astro`）
+- `clubs/{club}/components/` 的覆盖/专属现状（当前仓库没有 `src/clubs/`；覆盖示例见测试夹具 `tests/fixtures/site/clubs/robotics/components/Badge.astro`）
 
 ## 两层契约（源码确认）
 
@@ -68,7 +68,7 @@ whenToUse: 用户要新增可注入 MDX 的组件、给某社团覆盖全站组�
    - 文件名/组件名必须与 schema key 完全一致；不要在 `src/site/components/` 放没有 schema 的 `.astro`，也不要有 schema 却没有实现文件。生成器要求两者**双向**一致：缺实现报 `缺少全站组件`/`COMPONENT_MISSING`，多实现报 `全站组件没有 props 契约`/`COMPONENT_CONTRACT_MISSING`。
    - 需要渲染 `ImageRef` 时，优先用已解析的 `cover` 与全站 `Image.astro`（传入 `image={cover}`），保持本地图片优化/SVG/外链策略一致；不要另写一套图片解析。
    - 不写测试钩子：不要加 `marker`/`overrideText` 或仅测试用的 `data-badge`、`data-external`、`data-gallery`、`data-timeline`、`data-tabs`、`data-code-block`、`data-cta`、`data-layout`、`data-table`、`data-field`、`data-template`、`data-template-override` 等属性；不要硬编码某个社团名或测试文案。语义 class（如 `badge`、`gallery`、`card`）可以保留。
-   - 组件样式放在组件自身的 scoped `<style>` 或现有共享样式约定中；不要为测试加全局样式。
+   - 全站组件的基础样式统一写到 `src/site/styles/components.css`（由 `BaseLayout` 引入）；组件文件保留语义 class、结构与必要脚本，不要为测试加全局样式。
 4. **使用**：
    - 模板通过 `components` 表使用：`const { GuideCard } = components;`；
    - MDX 直接写 `<GuideCard ... />`，props 必须是字面量；组件名由 `componentContentSchemas` 自动纳入 MDX 白名单；
@@ -84,7 +84,7 @@ whenToUse: 用户要新增可注入 MDX 的组件、给某社团覆盖全站组�
 - 路径：`src/clubs/{club}/components/{Name}.astro`，`{Name}` 必须是已有全站组件的名称（由 `componentNames` 决定）。新名称不是覆盖，而是社团专属组件（见下）。
 - 覆盖仍必须实现 `ComponentResolvedContracts['{Name}']`；registry 生成器会生成契约断言并做双向检查。**不能改契约、不能删必填 prop、不能收窄可选 prop、不能加额外必填 prop、不能改语义**；只能换视觉/交互/可选默认值。
 - 运行时 `assemblePage` 合并 `siteComponents` 与 `clubComponents[club]`，该社团的所有页面（模板与 MDX）都会看到覆盖实现；其他社团仍用全站实现。没有“继承全站实现再微调”的隐式机制，需要时在覆盖文件里复用公共组件/结构。
-- 不写测试钩子/硬编码测试文案。覆盖差异用真实可见的 class/样式表达（例如 robotics 的 `Badge` 输出 `badge-robotics`，覆盖样式写在覆盖文件自身的 scoped `<style>`）；不要在 `BaseLayout` 里为覆盖添加样式。不要在共享组件里写“某社团专属文案”。
+- 不写测试钩子/硬编码测试文案。覆盖差异用真实可见的 class/样式表达（例如夹具 `tests/fixtures/site/clubs/robotics/components/Badge.astro` 输出 `badge-robotics`，覆盖样式写在覆盖文件自身的 scoped `<style>`）；不要在 `BaseLayout` 里为覆盖添加样式。不要在共享组件里写“某社团专属文案”。
 - 组件改动本身按维护 PR，由维护者技术审查；即使组件被 MDX 使用、会影响已发布页面渲染，也不因此变成内容 PR。只有同一 PR 还改了已发布条目/页面或社团 `meta.yaml` 时，内容部分才按内容 PR 记录内容审查者。测试优先断言可见 class/内容，或在构建测试临时副本中注入探针，而不是在生产组件里留 `data-*` 钩子。
 - 同步 `docs/COMPONENT_GUIDE.md`（如有覆盖说明/清单）与可能受影响的构建测试；运行校验与构建。
 

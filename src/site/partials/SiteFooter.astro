@@ -1,0 +1,121 @@
+---
+import type { SiteView } from '../../schemas/template-props';
+
+interface Props {
+  site: SiteView;
+}
+
+const { site } = Astro.props;
+---
+
+<footer class="site-footer">
+  <div
+    class:list={['site-footer__inner', { 'site-footer__inner--no-clubs': site.clubs.length === 0 }]}
+  >
+    <div class="site-footer__about">
+      <p class="site-footer__brand">{site.name}</p>
+      <p class="site-footer__description">{site.description}</p>
+    </div>
+
+    {site.clubs.length > 0 && (
+      <nav class="site-footer__group" aria-label="社团目录">
+        <h2 class="site-footer__title">社团</h2>
+        <ul class="site-footer__links">
+          {site.clubs.map((club) => (
+            <li>
+              <a href={club.href}>{club.label}</a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    )}
+
+    <nav class="site-footer__group" aria-label="站点导航">
+      <h2 class="site-footer__title">站点</h2>
+      <ul class="site-footer__links">
+        {site.nav.map((item) => (
+          <li>
+            <a href={item.href}>{item.label}</a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  </div>
+
+  {site.footer && <p class="site-footer__copy">{site.footer}</p>}
+</footer>
+
+<style>
+  .site-footer {
+    padding-block: clamp(2.5rem, 6vw, 4.5rem) 1.5rem;
+    background: var(--color-text);
+    color: var(--color-background);
+  }
+
+  .site-footer a {
+    color: var(--color-background);
+  }
+
+  .site-footer__inner {
+    display: grid;
+    grid-template-columns: minmax(14rem, 1.5fr) repeat(2, minmax(8rem, 0.8fr));
+    gap: 2rem var(--page-gutter);
+    width: min(100% - (2 * var(--page-gutter)), var(--content-width));
+    margin-inline: auto;
+  }
+
+  .site-footer__inner--no-clubs {
+    grid-template-columns: minmax(14rem, 1.5fr) minmax(8rem, 0.8fr);
+  }
+
+  .site-footer__brand {
+    margin: 0 0 0.5rem;
+    font-family: var(--font-display);
+    font-size: clamp(2rem, 4vw, 3rem);
+    line-height: 1;
+  }
+
+  .site-footer__description {
+    max-width: 34ch;
+    margin: 0;
+    color: color-mix(in srgb, var(--color-background) 78%, transparent);
+  }
+
+  .site-footer__group {
+    align-self: start;
+  }
+
+  .site-footer__title {
+    margin: 0 0 0.7rem;
+    color: var(--color-background);
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+  }
+
+  .site-footer__links {
+    display: grid;
+    gap: 0.35rem;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .site-footer__copy {
+    width: min(100% - (2 * var(--page-gutter)), var(--content-width));
+    margin: clamp(2rem, 5vw, 3.5rem) auto 0;
+    padding-top: 1rem;
+    border-top: 1px solid color-mix(in srgb, var(--color-background) 25%, transparent);
+    color: color-mix(in srgb, var(--color-background) 72%, transparent);
+    font-size: 0.85rem;
+  }
+
+  @media (max-width: 700px) {
+    .site-footer__inner {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .site-footer__about {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

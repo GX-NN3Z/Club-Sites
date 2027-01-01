@@ -4,7 +4,8 @@ import type { ResolvedCodeBlockProps } from '../../schemas/component-props';
 type Props = ResolvedCodeBlockProps;
 const { code, language, title } = Astro.props;
 ---
+
 <figure class="code-block">
   {title && <figcaption>{title}</figcaption>}
-  <pre><code class={language ? `language-${language}` : undefined}>{code}</code></pre>
+  <pre tabindex="0"><code class={language ? `language-${language}` : undefined}>{code}</code></pre>
 </figure>

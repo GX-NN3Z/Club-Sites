@@ -1,45 +1,238 @@
 ---
 import ClubLayout from '../layouts/ClubLayout.astro';
-import type { ClubIndexProps } from '../../schemas/template-props';
+import EntryByline from '../partials/EntryByline.astro';
+import { summaryCredit } from '../partials/entry-credits';
+import type { ClubIndexProps, EntrySummary } from '../../schemas/template-props';
 
 type Props = ClubIndexProps;
-const { site, seo, theme, club, data, components } = Astro.props;
-const { Hero, Card, Link } = components;
+const { site, seo, theme, club, data, components, urls } = Astro.props;
+const { Hero, Card } = components;
+
+const featured = data.featured.slice(0, 3);
+const latest = data.latest.slice(0, 3);
+const cardMeta = (entry: EntrySummary) => {
+  const credit = summaryCredit(entry);
+  return credit.label ? `${credit.label}：${credit.names.join('、')}` : credit.names.join('、');
+};
+const clubHref = urls.resolve({ to: 'club-index' });
 ---
-<ClubLayout site={site} club={club} seo={seo} theme={theme} components={components} pageHeading={false}>
-  <Hero title={club.name} subtitle={club.intro} cover={club.banner ?? club.defaultCover} />
 
-  {data.featured.length > 0 && (
-    <section>
-      <h2>精选</h2>
-      <div class="card-grid">
-        {data.featured.slice(0, 3).map((entry) => (
-          <Card title={entry.title} summary={entry.summary} cover={entry.cover} to={entry.to} meta={entry.startAtLabel} />
-        ))}
+<ClubLayout
+  site={site}
+  club={club}
+  seo={seo}
+  theme={theme}
+  components={components}
+  pageHeading={false}
+  clubHref={clubHref}
+>
+  <div slot="hero">
+    <Hero title={club.name} subtitle={club.intro} cover={club.banner ?? club.defaultCover} />
+  </div>
+
+  {data.featured.length === 0 ? (
+    <section class="club-empty" aria-labelledby="club-empty-title">
+      <!-- 社团可复制本模板覆盖：这里是没有条目时的空状态，发布条目后会自动出现精选、最新与内容分类分区。 -->
+      <h2 class="section__title" id="club-empty-title">
+        这里还没有内容
+      </h2>
+      <div class="empty-state">
+        <p>这个社团还没有发布条目。发布活动、文创或图库后，它们会自动出现在这里。</p>
       </div>
     </section>
-  )}
+  ) : (
+    <>
+      <!-- 社团可复制本模板覆盖：把本模板复制到 clubs/<slug>/templates/club_index.astro 后改写「精选」分区。 -->
+      <section class="section club-featured" aria-labelledby="club-featured-title">
+        <div class="section__header">
+          <h2 class="section__title" id="club-featured-title">
+            精选
+          </h2>
+        </div>
+        <div class="club-cards">
+          {featured.map((entry) => (
+            <Card
+              title={entry.title}
+              summary={entry.summary}
+              cover={entry.cover}
+              to={entry.to}
+              meta={cardMeta(entry)}
+            />
+          ))}
+        </div>
+      </section>
 
-  {data.latest.length > 0 && (
-    <section>
-      <h2>最新活动</h2>
-      <div class="card-grid">
-        {data.latest.slice(0, 3).map((entry) => (
-          <Card title={entry.title} summary={entry.summary} cover={entry.cover} to={entry.to} meta={entry.startAtLabel} />
-        ))}
-      </div>
-    </section>
-  )}
+      {latest.length > 0 && (
+        <section class="section club-latest" aria-labelledby="club-latest-title">
+          <!-- 社团可复制本模板覆盖：改写「最新」分区，只保留你想展示的最新内容。 -->
+          <div class="section__header">
+            <h2 class="section__title" id="club-latest-title">
+              最新
+            </h2>
+          </div>
+          <ol class="club-latest__list">
+            {latest.map((entry) => {
+              const credit = summaryCredit(entry);
+              return (
+                <li
+                  class:list={[
+                    'club-latest__item',
+                    { 'club-latest__item--no-date': !entry.startAtLabel },
+                  ]}
+                >
+                  {entry.startAtLabel && <p class="club-latest__date">{entry.startAtLabel}</p>}
+                  <div class="club-latest__body">
+                    <h3 class="club-latest__title">
+                      <a href={urls.resolve(entry.to)}>{entry.title}</a>
+                    </h3>
+                    {entry.summary && <p class="club-latest__summary">{entry.summary}</p>}
+                    <EntryByline credit={credit} />
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      )}
 
-  <section>
-    <h2>内容分类</h2>
-    <ul>
-      {data.byType.map((group) => (
-        <li>
-          <Link to={group.to}>{group.meta.pluralLabel}</Link>
-          <span>（{group.entries.length}）</span>
-        </li>
-      ))}
-    </ul>
-  </section>
+      <!-- 社团可复制本模板覆盖：改写「内容分类」分区，链接由条目类型自动生成。 -->
+      <section class="section club-types" aria-labelledby="club-types-title">
+        <div class="section__header">
+          <h2 class="section__title" id="club-types-title">
+            内容分类
+          </h2>
+        </div>
+        <ul class="club-types__list">
+          {data.byType.map((group) => (
+            <li>
+              <a class="club-types__link" href={urls.resolve(group.to)}>
+                <span class="club-types__label">{group.meta.pluralLabel}</span>
+                <span class="club-types__count">{group.entries.length} 条</span>
+                {group.meta.intro && <span class="club-types__note">{group.meta.intro}</span>}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
+  )}
 </ClubLayout>
+
+<style>
+  .club-empty {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .club-empty .empty-state {
+    margin: 0;
+  }
+
+  .club-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    gap: clamp(1rem, 2.5vw, 1.75rem);
+  }
+
+  .club-cards > * {
+    min-width: 0;
+  }
+
+  .club-latest__list {
+    display: grid;
+    gap: 1.25rem;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .club-latest__item {
+    display: grid;
+    grid-template-columns: minmax(8rem, 11rem) minmax(0, 1fr);
+    gap: clamp(0.75rem, 2vw, 1.5rem);
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .club-latest__item--no-date {
+    grid-template-columns: 1fr;
+  }
+
+  .club-latest__date {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 0.88rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .club-latest__body {
+    min-width: 0;
+  }
+
+  .club-latest__title {
+    margin: 0 0 0.3rem;
+  }
+
+  .club-latest__summary {
+    max-width: 60ch;
+    margin: 0 0 0.4rem;
+    color: var(--color-muted);
+  }
+
+  .club-types__list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: 0.9rem;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .club-types__link {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.1rem 0.5rem;
+    align-items: baseline;
+    padding: 0.9rem 1rem;
+    border: 1.5px solid var(--color-text);
+    border-radius: var(--radius-sticker);
+    background: var(--color-surface);
+    color: var(--color-text);
+    text-decoration: none;
+    box-shadow: var(--pop-shadow);
+    transition:
+      transform 160ms ease,
+      box-shadow 160ms ease;
+  }
+
+  .club-types__link:hover {
+    box-shadow: 0.35rem 0.35rem 0 color-mix(in srgb, var(--color-text) 22%, transparent);
+    transform: translateY(-2px);
+  }
+
+  .club-types__label {
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    line-height: 1;
+  }
+
+  .club-types__count {
+    justify-self: end;
+    color: var(--color-muted);
+    font-size: 0.85rem;
+  }
+
+  .club-types__note {
+    grid-column: 1 / -1;
+    color: var(--color-muted);
+    font-size: 0.86rem;
+    line-height: 1.5;
+  }
+
+  @media (max-width: 700px) {
+    .club-latest__item {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

@@ -20,21 +20,25 @@
 
 条目都位于 `src/clubs/{club}/content/entries/` 下：
 
-| 内容            | 位置                                   | 格式                       | 要点                                          |
-| --------------- | -------------------------------------- | -------------------------- | --------------------------------------------- |
-| 活动 activity   | `entries/activities/{id}.mdx` 或 `.md` | frontmatter + MDX/Markdown | 支持时间、地点、`milestones` 等               |
-| 工作坊 workshop | `entries/workshops/{id}.mdx` 或 `.md`  | frontmatter + MDX/Markdown | 与 activity 共用时间字段，但没有 `milestones` |
-| 图库 gallery    | `entries/galleries/{id}.yaml`          | YAML                       | `images` 至少 1 张；没有正文和时间字段        |
+| 内容          | 位置                                   | 格式                       | 要点                                                                 |
+| ------------- | -------------------------------------- | -------------------------- | -------------------------------------------------------------------- |
+| 活动 activity | `entries/activities/{id}.mdx` 或 `.md` | frontmatter + MDX/Markdown | 支持时间、地点、`milestones` 等                                      |
+| 文创 workshop | `entries/workshops/{id}.mdx` 或 `.md`  | frontmatter + MDX/Markdown | 创作作品集：无时间/地点等事件字段，可填 `authors`，没有 `milestones` |
+| 图库 gallery  | `entries/galleries/{id}.yaml`          | YAML                       | `images` 至少 1 张；没有正文和时间字段                               |
 
 - `{id}` 是文件名（不带扩展名、保留大小写）；默认 URL 段是规范化后的 id，`slug` 可以覆盖 URL 段；私有资源目录始终用 id，即 `assets/entries/{id}/`，不用 slug。
 - 同一社团内条目 id 跨 type 唯一：`activities/open-day.mdx` 与 `workshops/open-day.mdx` 不能同时存在。不同社团可以同名。
 - 站点页（`src/site/content/pages/`）和社团 about（`clubs/{club}/content/pages/about.(mdx|md)`）也是内容文件，但由维护者维护；需要改它们时找维护者。
 - 图库只接受 YAML；activity/workshop 接受 `.mdx`（可写组件）和 `.md`（纯 Markdown，不能写组件）。
+- 当前仓库没有 `src/clubs/`，也没有演示社团；上面路径里的 `{club}` 是社团接入后要用的目录。演示夹具在 `tests/fixtures/site/clubs/`，不作为内容编辑对象。
 
 ## frontmatter 与正文规则概要
 
 - 公共字段：`title`（必填）、`summary?`、`cover?`、`tags?`、`order?`、`slug?`、`theme?`、`seo?`。
-- activity/workshop：`startAt` 必填；`endAt?`、`duration?`、`location?`、`online?`、`mapLink?`、`hosts?`、`mentors?`、`participants?` 可选；activity 还可写 `milestones?`。`videos?` 只接受 https 外链；`attachments?` 只接受本地资源。
+- activity：`startAt` 必填；`endAt?`、`duration?`、`location?`、`online?`、`mapLink?`、`hosts?`、`mentors?`、`participants?` 可选；还可写 `milestones?`。
+- workshop（文创）：没有时间/地点/主办等活动字段（写 `startAt` 等会报 `SCHEMA`）；可用 `authors?`，正文仍是 MDX/Markdown。
+- activity 与 workshop 都可写 `authors?`（自由文本数组）；详情页按 `authors` → `hosts`（标签“主持”）→ 社团名展示作者。
+- `videos?` 只接受 https 外链；`attachments?` 只接受本地资源。
 - 不要写 `club`、`type`、`id`（由路径/文件名推导）；不要写 `description`，它已被移除，用 `summary`（也是 SEO description 的回退）。
 - 图片字段统一为 `{ src, alt }`，`alt` 必填；本地资源按层级写法，外链只接受 `https://`。
 - 时间默认 `Asia/Shanghai`；`endAt` 必须晚于 `startAt`；有 `endAt` 时 `duration` 要与时间差一致。
@@ -93,7 +97,7 @@ AI 助手（内容创作者场景）可以写条目、草稿与条目私有资�
 
 - `main` 受保护，只通过 PR 合入；不要直接推送、不要强推、不要使用 `--no-verify`。
 - 仓库按公开仓库使用：PR、描述与评论（包括 workflow 自动贴的预览链接评论）对公众可见；预览内容由 Cloudflare Access 保护。不要在 PR 描述或评论里写邮箱、Access 白名单、token 或敏感内容。
-- 每个社团有一个长期分支 `club/<slug>`，本地 worktree 在 `../club-site-<club>`（例如 robotics 是 `../club-site-robotics`）。它承载该社团的内容改动：`content/entries/**`、`content/pages/**`、`assets/entries/**`（社团 about 由维护者修改），也承载条目归档/删除；没有分支或 worktree 时请维护者创建。
+- 每个社团有一个长期分支 `club/<slug>`，本地 worktree 在 `../club-site-<club>`（`<club>` 换为社团 slug）。它承载该社团的内容改动：`content/entries/**`、`content/pages/**`、`assets/entries/**`（社团 about 由维护者修改），也承载条目归档/删除；没有分支或 worktree 时请维护者创建。
 - 维护改动（模板、组件、契约、站点页、共享资源、文档、部署，含社团模板覆盖、社团 `meta.yaml`、新增/移除社团）使用维护者从 `main` 切出的短生命周期分支 `maint/<topic>`，worktree 在 `../club-site-maint-<topic>`；合入后维护者会删除该分支和 worktree，且不需要把 `main` 合并回长期分支。
 - 内容创作者的内容 PR 从 `club/<slug>` 提到 `main`；合并使用 merge commit。合入后由维护者执行 `git fetch origin && git merge origin/main` 把 `main` 合并回 `club/<slug>`，以便长期分支继续使用；不要 force-push。
 - 维护者在 `maint/<topic>` 上修改站点页、社团 `meta.yaml`，或新增/移除社团时，PR 仍按内容 PR 进行内容审查；社团 about 属于社团内容改动，走 `club/<slug>`。PR 类型按改动的文件判断，不按分支名判断。

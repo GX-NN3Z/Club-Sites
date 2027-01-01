@@ -1,9 +1,12 @@
 ---
 import ImageView from '../components/Image.astro';
-import type { Activity, Workshop } from '../../schemas/entries';
+import EntryByline from './EntryByline.astro';
+import { entryCredit } from './entry-credits';
+import type { Activity } from '../../schemas/entries';
 import type { BoundComponents, ComponentContentContracts } from '../../schemas/component-props';
 import type {
   ClubView,
+  ContentHeading,
   EntryMedia,
   MdxContent,
   SiteView,
@@ -11,13 +14,14 @@ import type {
 import { formatSiteDateTime } from '../../lib/time';
 
 interface Props {
-  entry: Activity | Workshop;
+  entry: Activity;
   media: EntryMedia;
   site: SiteView;
   club: ClubView;
   components: BoundComponents;
   content?: MdxContent;
   actions?: ComponentContentContracts['Hero']['actions'];
+  headings?: ContentHeading[];
 }
 
 const {
@@ -28,72 +32,385 @@ const {
   components,
   content: Content,
   actions = [],
+  headings = [],
 } = Astro.props;
-const { Hero, Timeline, Gallery, Badge } = components;
+const { Timeline, Gallery, Badge } = components;
+const credit = entryCredit({ authors: entry.authors, hosts: entry.hosts, clubName: club.name });
+const milestones = entry.milestones ?? [];
 const cover = entry.cover ?? club.defaultCover;
-const milestones = 'milestones' in entry ? entry.milestones : undefined;
+const galleryImages = (entry.images ?? []).filter((image) => image.src !== cover?.src);
+const tocHeadings = headings.filter((heading) => heading.depth === 2 || heading.depth === 3);
+const startLabel = formatSiteDateTime(entry.startAt, site.timezone);
+const endLabel = entry.endAt ? formatSiteDateTime(entry.endAt, site.timezone) : undefined;
 ---
-<article>
-  <Hero title={entry.title} subtitle={entry.summary} cover={cover} actions={actions} />
-  {entry.tags && entry.tags.length > 0 && (
-    <p class="tags">
-      {entry.tags.map((tag) => <Badge text={tag} />)}
-    </p>
-  )}
-  <p>{formatSiteDateTime(entry.startAt, site.timezone)}</p>
-  {entry.duration && <p>时长：{entry.duration}</p>}
-  {entry.location && <p>{entry.location}</p>}
-  {entry.online !== undefined && (
-    <p>{entry.online ? '线上活动' : '线下活动'}</p>
-  )}
-  {entry.mapLink && (
-    <p>
-      <a href={entry.mapLink} rel="noreferrer">查看地图</a>
-    </p>
-  )}
-  {entry.hosts && entry.hosts.length > 0 && <p>主办：{entry.hosts.join('、')}</p>}
-  {entry.mentors && entry.mentors.length > 0 && <p>导师：{entry.mentors.join('、')}</p>}
-  {entry.participants && entry.participants.length > 0 && (
-    <p>参与：{entry.participants.join('、')}</p>
-  )}
-  {milestones && milestones.length > 0 && (
-    <section>
-      <h2>活动流程</h2>
-      <Timeline items={milestones.map((item) => ({ time: item.time, label: item.label, desc: item.desc }))} />
-    </section>
-  )}
-  {entry.images && entry.images.length > 0 && (
-    <section>
-      <h2>活动图片</h2>
-      <Gallery images={entry.images} />
-    </section>
-  )}
-  {media.videos.length > 0 && (
-    <section>
-      <h2>视频</h2>
-      <ul>
-        {media.videos.map((video) => (
-          <li>
-            {video.poster && <ImageView image={video.poster} />}
-            <a href={video.src} rel="noreferrer">{video.title ?? '观看视频'}</a>
-          </li>
+
+<article class="activity">
+  <header class="activity__header">
+    <h1>{entry.title}</h1>
+    {entry.summary && <p class="activity__summary">{entry.summary}</p>}
+    <EntryByline credit={credit} />
+    {entry.tags && entry.tags.length > 0 && (
+      <p class="tags">
+        {entry.tags.map((tag) => (
+          <Badge text={tag} />
         ))}
-      </ul>
-    </section>
-  )}
-  {media.attachments.length > 0 && (
-    <section>
-      <h2>附件</h2>
-      <ul>
-        {media.attachments.map((file) => (
-          <li><a href={file.src} download>{file.label ?? '下载附件'}</a></li>
-        ))}
-      </ul>
-    </section>
-  )}
-  {Content && (
-    <section class="prose">
-      <Content components={components} />
-    </section>
-  )}
+      </p>
+    )}
+  </header>
+
+  <div class:list={['activity__layout', { 'activity__layout--no-toc': tocHeadings.length === 0 }]}>
+    <aside class="activity__rail" aria-label="活动信息">
+      <h2 class="activity__rail-title">活动信息</h2>
+      <div class="activity__info">
+        <p>
+          时间：{startLabel}
+          {endLabel && ` 至 ${endLabel}`}
+        </p>
+        {entry.duration && <p>时长：{entry.duration}</p>}
+        {entry.online !== undefined && <p>{entry.online ? '线上活动' : '线下活动'}</p>}
+        {entry.location && <p>地点：{entry.location}</p>}
+        {entry.mapLink && (
+          <p>
+            <a href={entry.mapLink} rel="noreferrer">
+              查看地图
+            </a>
+          </p>
+        )}
+        {entry.hosts && entry.hosts.length > 0 && <p>主办：{entry.hosts.join('、')}</p>}
+        {entry.mentors && entry.mentors.length > 0 && <p>导师：{entry.mentors.join('、')}</p>}
+        {entry.participants && entry.participants.length > 0 && (
+          <p>参与：{entry.participants.join('、')}</p>
+        )}
+      </div>
+    </aside>
+
+    <div class="activity__body">
+      {cover && (
+        <div class="activity__cover">
+          <components.Image src={cover.src} alt={cover.alt} caption={cover.caption} />
+        </div>
+      )}
+
+      {Content && (
+        <div class="prose activity__prose">
+          <Content components={components} />
+        </div>
+      )}
+
+      {milestones.length > 0 && (
+        <section class="activity__section">
+          <h2>活动流程</h2>
+          <Timeline
+            items={milestones.map((item) => ({
+              time: item.time,
+              label: item.label,
+              desc: item.desc,
+            }))}
+          />
+        </section>
+      )}
+
+      {galleryImages.length > 0 && (
+        <section class="activity__section">
+          <h2>活动图片</h2>
+          <Gallery images={galleryImages} columns={Math.min(galleryImages.length, 3)} />
+        </section>
+      )}
+
+      {media.videos.length > 0 && (
+        <section class="activity__section">
+          <h2>视频</h2>
+          <ul class="media-list">
+            {media.videos.map((video) => (
+              <li class="media-list__item">
+                {video.poster && (
+                  <div class="media-list__poster">
+                    <ImageView image={video.poster} />
+                  </div>
+                )}
+                <a href={video.src} rel="noreferrer">
+                  {video.title ?? '观看视频'}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {media.attachments.length > 0 && (
+        <section class="activity__section">
+          <h2>附件</h2>
+          <ul class="media-list">
+            {media.attachments.map((file) => (
+              <li class="media-list__item">
+                <a href={file.src} download>
+                  {file.label ?? '下载附件'}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {actions.length > 0 && (
+        <nav class="activity__actions" aria-label="页面动作">
+          {actions.map((action) => (
+            <components.Link to={action.to}>{action.label}</components.Link>
+          ))}
+        </nav>
+      )}
+    </div>
+
+    {tocHeadings.length > 0 && (
+      <nav class="toc" id="toc" aria-label="本页目录">
+        <p class="toc__title">本页目录</p>
+        <ol class="toc__list">
+          {tocHeadings.map((heading) => (
+            <li class:list={['toc__item', `toc__item--depth-${heading.depth}`]}>
+              <a href={`#${heading.slug}`}>{heading.text}</a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+    )}
+  </div>
 </article>
+
+<script>
+  const toc = document.getElementById('toc');
+  if (toc) {
+    const links = new Map<string, HTMLAnchorElement>();
+    for (const link of toc.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')) {
+      const id = (link.getAttribute('href') || '').slice(1);
+      if (id) links.set(id, link);
+    }
+    const targets = [...links.keys()]
+      .map((id) => document.getElementById(id))
+      .filter((target): target is HTMLElement => target !== null);
+    if (targets.length > 0 && 'IntersectionObserver' in window) {
+      const setCurrent = (id: string) => {
+        for (const [key, link] of links) {
+          if (key === id) link.setAttribute('aria-current', 'location');
+          else link.removeAttribute('aria-current');
+        }
+      };
+      const update = () => {
+        let current = targets[0].id;
+        for (const target of targets) {
+          if (target.getBoundingClientRect().top <= window.innerHeight * 0.35) {
+            current = target.id;
+          } else {
+            break;
+          }
+        }
+        setCurrent(current);
+      };
+      const observer = new IntersectionObserver(update, {
+        rootMargin: '0px 0px -60% 0px',
+        threshold: 0,
+      });
+      for (const target of targets) observer.observe(target);
+      update();
+    }
+  }
+</script>
+
+<style is:global>
+  .activity {
+    display: grid;
+    gap: clamp(1.75rem, 4vw, 3rem);
+  }
+
+  .activity__header {
+    display: grid;
+    gap: 0.6rem;
+    padding-bottom: clamp(1.25rem, 3vw, 2rem);
+    border-bottom: 2px solid var(--color-text);
+  }
+
+  .activity__header h1 {
+    margin: 0;
+    font-size: clamp(2.4rem, 5.5vw, 4.5rem);
+  }
+
+  .activity__summary {
+    max-width: 46ch;
+    margin: 0;
+    color: var(--color-muted);
+    font-size: clamp(1.05rem, 1.6vw, 1.25rem);
+  }
+
+  .activity__header p.entry-byline {
+    color: var(--color-text);
+    font-weight: 500;
+  }
+
+  .activity__layout {
+    display: grid;
+    grid-template-columns: minmax(10rem, 13rem) minmax(0, 1fr) minmax(10rem, 14rem);
+    gap: clamp(1.5rem, 3.5vw, 3rem);
+    align-items: start;
+  }
+
+  .activity__layout--no-toc {
+    grid-template-columns: minmax(10rem, 13rem) minmax(0, 1fr);
+  }
+
+  .activity__header .tags {
+    margin-bottom: 0;
+  }
+
+  .activity__rail {
+    position: sticky;
+    top: 6rem;
+    display: grid;
+    gap: 0.55rem;
+    align-content: start;
+    padding: 1rem;
+    border: 1.5px solid var(--color-text);
+    border-radius: var(--radius-sticker);
+    background: var(--color-surface);
+    box-shadow: var(--pop-shadow);
+  }
+
+  .activity__rail-title {
+    margin: 0;
+    font-size: 1.35rem;
+  }
+
+  .activity__info {
+    display: grid;
+    gap: 0.2rem;
+    font-size: 0.9rem;
+  }
+
+  .activity__info p {
+    margin: 0;
+  }
+
+  .activity__body {
+    display: grid;
+    gap: clamp(1.75rem, 4vw, 2.75rem);
+    min-width: 0;
+  }
+
+  .activity__cover .image-figure {
+    margin: 0;
+  }
+
+  .activity__cover .image-figure img {
+    width: 100%;
+    border: 1.5px solid var(--color-text);
+    border-radius: var(--radius-md);
+  }
+
+  .activity__section {
+    display: grid;
+    gap: 0.9rem;
+  }
+
+  .activity__section > h2 {
+    margin: 0;
+  }
+
+  .activity__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .media-list {
+    display: grid;
+    gap: 0.6rem;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .media-list__item {
+    display: grid;
+    gap: 0.5rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .media-list__poster {
+    max-width: 20rem;
+  }
+
+  .media-list__poster .image-figure {
+    margin: 0;
+  }
+
+  .toc {
+    position: sticky;
+    top: 6rem;
+    display: grid;
+    gap: 0.5rem;
+    align-content: start;
+    padding-left: 1rem;
+    border-left: 2px solid var(--line);
+    font-size: 0.9rem;
+  }
+
+  .toc__title {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 0.82rem;
+    font-weight: 500;
+  }
+
+  .toc__list {
+    display: grid;
+    gap: 0.3rem;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .toc__item--depth-3 {
+    padding-left: 0.85rem;
+  }
+
+  .toc a {
+    color: var(--color-muted);
+    text-decoration: none;
+    line-height: 1.35;
+  }
+
+  .toc a:hover,
+  .toc a[aria-current='location'] {
+    color: var(--color-text);
+    text-decoration: underline;
+    text-decoration-color: var(--color-primary);
+    text-decoration-thickness: 0.14em;
+    text-underline-offset: 0.16em;
+  }
+
+  .toc a[aria-current='location'] {
+    font-weight: 600;
+  }
+
+  @media (max-width: 1000px) {
+    .activity__layout,
+    .activity__layout--no-toc {
+      grid-template-columns: minmax(9rem, 12rem) minmax(0, 1fr);
+    }
+
+    .toc {
+      display: none;
+    }
+  }
+
+  @media (max-width: 760px) {
+    .activity__layout {
+      grid-template-columns: 1fr;
+    }
+
+    .activity__rail {
+      position: static;
+    }
+  }
+</style>

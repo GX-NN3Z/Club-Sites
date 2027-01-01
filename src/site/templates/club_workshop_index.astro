@@ -1,18 +1,166 @@
 ---
 import ClubLayout from '../layouts/ClubLayout.astro';
+import ImageView from '../components/Image.astro';
+import EntryByline from '../partials/EntryByline.astro';
+import { summaryCredit } from '../partials/entry-credits';
 import type { TypeListProps } from '../../schemas/template-props';
 
 type Props = TypeListProps<'workshop'>;
-const { site, seo, theme, club, data, components } = Astro.props;
-const { Hero, Card } = components;
+const { site, seo, theme, club, data, components, urls } = Astro.props;
+const { Hero, Badge } = components;
+const meta = data.meta;
+const subtitle = meta.intro || meta.listIntro;
+const clubHref = urls.resolve({ to: 'club-index' });
 ---
-<ClubLayout site={site} club={club} seo={seo} theme={theme} components={components} pageHeading={false}>
-  <Hero title={data.meta.pluralLabel} subtitle={data.meta.intro || data.meta.listIntro} />
-  {data.meta.listIntro && <p>{data.meta.listIntro}</p>}
-  <h2>全部{data.meta.pluralLabel}</h2>
-  <div class="card-grid">
-    {data.entries.map((entry) => (
-      <Card title={entry.title} summary={entry.summary} cover={entry.cover} to={entry.to} meta={entry.startAtLabel} />
-    ))}
+
+<ClubLayout
+  site={site}
+  club={club}
+  seo={seo}
+  theme={theme}
+  components={components}
+  pageHeading={false}
+  clubHref={clubHref}
+>
+  <div slot="hero">
+    <Hero title={meta.pluralLabel} subtitle={subtitle} />
   </div>
+
+  <!-- 社团可复制本模板覆盖：把本模板复制到 clubs/<slug>/templates/club_workshop_index.astro 后改写作品目录。 -->
+  <section class="section work-catalog" aria-labelledby="work-catalog-title">
+    <div class="section__header">
+      <h2 class="section__title" id="work-catalog-title">
+        全部{meta.pluralLabel}
+      </h2>
+      {meta.listIntro && <p class="section__note">{meta.listIntro}</p>}
+    </div>
+
+    {data.entries.length > 0 ? (
+      <ol class="work-catalog__grid">
+        {data.entries.map((entry) => {
+          const credit = summaryCredit(entry);
+          return (
+            <li class="work-card">
+              {entry.cover ? (
+                <div class="work-card__cover">
+                  <ImageView image={entry.cover} />
+                </div>
+              ) : (
+                <div class="work-card__cover work-card__cover--empty" aria-hidden="true">
+                  {entry.title.slice(0, 1)}
+                </div>
+              )}
+              <div class="work-card__body">
+                <h3 class="work-card__title">
+                  <a href={urls.resolve(entry.to)}>{entry.title}</a>
+                </h3>
+                {entry.summary && <p class="work-card__summary">{entry.summary}</p>}
+                <EntryByline credit={credit} />
+                {entry.tags && entry.tags.length > 0 && (
+                  <p class="tags">
+                    {entry.tags.map((tag) => (
+                      <Badge text={tag} />
+                    ))}
+                  </p>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    ) : (
+      <div class="empty-state">
+        <p>还没有发布文创作品。作品条目发布后，会按精选顺序出现在这里。</p>
+      </div>
+    )}
+  </section>
 </ClubLayout>
+
+<style>
+  .work-catalog__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    gap: clamp(1.35rem, 3vw, 2.1rem);
+    padding: 0.4rem 0.55rem 0.85rem 0.4rem;
+    margin: 0;
+    list-style: none;
+    counter-reset: work;
+  }
+
+  .work-card {
+    position: relative;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    gap: 0.85rem;
+    min-width: 0;
+    padding: 0.85rem 0.85rem 1rem;
+    border: 1.5px solid var(--color-text);
+    border-radius: var(--radius-sticker);
+    background: var(--color-surface);
+    box-shadow: var(--pop-shadow);
+    counter-increment: work;
+  }
+
+  .work-card::before {
+    content: counter(work);
+    position: absolute;
+    top: -0.7rem;
+    left: -0.6rem;
+    display: grid;
+    width: 2.1rem;
+    height: 2.1rem;
+    place-items: center;
+    border: 1.5px solid var(--color-text);
+    border-radius: 50%;
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    line-height: 1;
+    box-shadow: var(--pop-shadow);
+  }
+
+  .work-card__cover :global(.image-figure) {
+    margin: 0;
+  }
+
+  .work-card__cover :global(.image-figure img) {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    border: 1px solid var(--color-text);
+    border-radius: var(--radius-md);
+    object-fit: cover;
+  }
+
+  .work-card__cover--empty {
+    display: grid;
+    aspect-ratio: 4 / 3;
+    place-items: center;
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--radius-md);
+    color: var(--color-muted);
+    font-family: var(--font-display);
+    font-size: 2.5rem;
+  }
+
+  .work-card__body {
+    display: grid;
+    gap: 0.4rem;
+    align-content: start;
+    min-width: 0;
+  }
+
+  .work-card__title {
+    margin: 0;
+  }
+
+  .work-card__summary {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 0.92rem;
+  }
+
+  .work-card__body :global(.tags) {
+    margin: 0;
+  }
+</style>

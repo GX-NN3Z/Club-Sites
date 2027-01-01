@@ -1,18 +1,111 @@
 ---
 import ClubLayout from '../layouts/ClubLayout.astro';
+import EntryByline from '../partials/EntryByline.astro';
+import { summaryCredit } from '../partials/entry-credits';
 import type { TypeListProps } from '../../schemas/template-props';
 
 type Props = TypeListProps<'activity'>;
-const { site, seo, theme, club, data, components } = Astro.props;
-const { Hero, Card } = components;
+const { site, seo, theme, club, data, components, urls } = Astro.props;
+const { Hero } = components;
+const meta = data.meta;
+const subtitle = meta.intro || meta.listIntro;
+const clubHref = urls.resolve({ to: 'club-index' });
 ---
-<ClubLayout site={site} club={club} seo={seo} theme={theme} components={components} pageHeading={false}>
-  <Hero title={data.meta.pluralLabel} subtitle={data.meta.intro || data.meta.listIntro} />
-  {data.meta.listIntro && <p>{data.meta.listIntro}</p>}
-  <h2>全部{data.meta.pluralLabel}</h2>
-  <div class="card-grid">
-    {data.entries.map((entry) => (
-      <Card title={entry.title} summary={entry.summary} cover={entry.cover} to={entry.to} meta={entry.startAtLabel} />
-    ))}
+
+<ClubLayout
+  site={site}
+  club={club}
+  seo={seo}
+  theme={theme}
+  components={components}
+  pageHeading={false}
+  clubHref={clubHref}
+>
+  <div slot="hero">
+    <Hero title={meta.pluralLabel} subtitle={subtitle} />
   </div>
+
+  <!-- 社团可复制本模板覆盖：把本模板复制到 clubs/<slug>/templates/club_activity_index.astro 后改写下面的活动日志。 -->
+  <section class="section activity-log" aria-labelledby="activity-log-title">
+    <div class="section__header">
+      <h2 class="section__title" id="activity-log-title">
+        全部{meta.pluralLabel}
+      </h2>
+      {meta.listIntro && <p class="section__note">{meta.listIntro}</p>}
+    </div>
+
+    {data.entries.length > 0 ? (
+      <ol class="activity-log__list">
+        {data.entries.map((entry) => {
+          const credit = summaryCredit(entry);
+          return (
+            <li class="activity-log__item">
+              <p class="activity-log__date">{entry.startAtLabel}</p>
+              <div class="activity-log__body">
+                <h3 class="activity-log__title">
+                  <a href={urls.resolve(entry.to)}>{entry.title}</a>
+                </h3>
+                {entry.summary && <p class="activity-log__summary">{entry.summary}</p>}
+                <EntryByline credit={credit} />
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    ) : (
+      <div class="empty-state">
+        <p>还没有发布活动。活动条目发布后，会按日期出现在这份日志里。</p>
+      </div>
+    )}
+  </section>
 </ClubLayout>
+
+<style>
+  .activity-log__list {
+    display: grid;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .activity-log__item {
+    display: grid;
+    grid-template-columns: minmax(9rem, 12rem) minmax(0, 1fr);
+    gap: clamp(1rem, 2.5vw, 2rem);
+    padding-block: 1.25rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .activity-log__item:last-child {
+    border-bottom: 1px solid var(--line);
+  }
+
+  .activity-log__date {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 0.9rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .activity-log__body {
+    min-width: 0;
+  }
+
+  .activity-log__title {
+    margin: 0 0 0.3rem;
+  }
+
+  .activity-log__summary {
+    max-width: 60ch;
+    margin: 0 0 0.35rem;
+    color: var(--color-muted);
+  }
+
+  @media (max-width: 700px) {
+    .activity-log__item {
+      grid-template-columns: 1fr;
+      gap: 0.35rem;
+    }
+  }
+</style>

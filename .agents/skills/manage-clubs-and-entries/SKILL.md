@@ -55,7 +55,7 @@ whenToUse: 用户要新增或移除社团、编辑社团 meta.yaml/共享资源�
 4. **结构资源**（自由约定名，见 `docs/ASSET_GUIDE.md`）：`content/assets/shared/logo.*`、`banner.*`、`default-cover.*`（固定基名、单扩展名）、`members/{id}.*`（成员头像）。有默认封面但没有 `defaultCoverAlt` 会警告 `DEFAULT_COVER_ALT`。`site/` 与社团 `meta.yaml` 的 `seo.ogImage`/`members[].avatar` 只校验、不计共享内容引用方。
 5. **站点导航（可选）**：站点首页自动显示新社团；若要加入全站导航，由站点维护者在 `src/site/content/meta.yaml` 增加 `club-index`/`club-about`/`type-list` 项（含 `club`），并运行校验。
 6. **分支与 PR**：新增社团属于维护改动，走 `maint/add-club-<slug>`；`meta.yaml` 是已发布内容，PR 仍按内容 PR 记录内容审查者（审事实/文风），维护者技术审查并合并。**默认不在同一个 PR 中夹带已发布条目/社团 about**：社团骨架合入后，再在 `club/<slug>` 分支添加条目或 about 页（`content/pages/about` 属于内容改动路径）。
-7. **校验**：`pnpm check` 检查 meta/导航/链接/资源/结构资源/模板；`pnpm test`、`pnpm build` 检查页面生成、站点索引与导航。当前测试夹具依赖演示社团（如 `robotics`、`photography`）；新增真实社团会改变页面/sitemap/description 等断言时，按有意变化更新，不要删弱断言。
+7. **校验**：`pnpm check` 检查 meta/导航/链接/资源/结构资源/模板；`pnpm test`、`pnpm build` 检查页面生成、站点索引与导航。当前仓库没有 `src/clubs/`；演示社团（`robotics`、`photography`）只是 `tests/fixtures/site/clubs/` 里的测试夹具。构建测试会复制 `src/` 再叠加夹具，所以新增真实社团会进入测试构建，改变页面/sitemap/description 与无社团断言时，按有意变化更新测试，不要删弱断言。
 
 ## 编辑社团 meta 与共享资源
 
@@ -76,12 +76,12 @@ whenToUse: 用户要新增或移除社团、编辑社团 meta.yaml/共享资源�
 2. **全仓查引用**：
    - `src/site/content/meta.yaml`（站点 `nav` 中的 club-index/club-about/type-list/entry）、`src/site/content/pages/**`（站内链接）；
    - 其它社团 `meta.yaml`、`content/entries/**`、`content/pages/**` 中指向该社团的 `LinkTarget`（含 `club` 字段）；
-   - `tests/`、`docs/`、`README.md`、`.agents/skills/`、`AGENTS.md` 中的演示/引用；
+   - `tests/`（含 `tests/fixtures/site/clubs/` 中的演示夹具）、`docs/`、`README.md`、`.agents/skills/`、`AGENTS.md` 中的演示/引用；
    - `.gitallowed` 中位于该社团目录下的**精确路径**（删除目录后这些行会失效）；
    - 站点/文档中的外链与说明。
 3. **删除目录**：删除整个 `src/clubs/<slug>/`（含 meta、entries、pages、assets/shared、assets/entries、模板覆盖、组件覆盖、`_drafts`/`_archive`/`_examples`）。删除后社团共享资源随目录移除，不会再有计数残留；但其它地方对该社团的链接会变 `LINK_TARGET`。
 4. **清理引用**：移除站点导航项、其它内容中的社团/条目链接、测试夹具引用、文档说明与 `.gitallowed` 精确路径。`src/clubs/` 的模板/组件覆盖随目录删除；`src/generated/registry.ts` 由 `pnpm check` 重新生成，不手改。
-5. **验证**：`pnpm check`；`pnpm test`；`pnpm build`。当前构建测试大量依赖 `robotics`/`photography` 演示夹具；删除演示社团会破坏夹具，必须由维护者决定替换/改写测试，不能为通过测试删弱断言或只删测试。
+5. **验证**：`pnpm check`；`pnpm test`；`pnpm build`。删除真实社团后测试仍会叠加 `tests/fixtures/site/clubs/` 夹具；若删除对象就是该夹具（或依赖它的断言），必须由维护者决定替换/改写夹具与测试，不能为通过测试删弱断言或只删测试。
 6. **分支与 PR**：新增/移除社团属于维护改动，走 `maint/remove-club-<slug>`；但删除的条目/页面/meta 是已发布内容，PR 仍按内容 PR 记录内容审查者（事实/文风）与维护者技术审查。删除确认与引用清理结果写入 PR。
 7. 移除后，该社团的长期 `club/<slug>` 分支/worktree 是否删除由维护者确认（不再有内容工作），不要 force-push 或擅自删除远程分支。
 
@@ -120,7 +120,7 @@ whenToUse: 用户要新增或移除社团、编辑社团 meta.yaml/共享资源�
 
 - **改 slug（只改 URL）**：保留文件名 id 与资源目录，只改 frontmatter `slug`；校验 `(club, type)` 内查重（`SLUG_COLLISION`）。旧 URL 会 404（静态站点无重定向）；在 PR 说明中记录并检查站内链接（`LINK_TARGET` 基于目标存在性，不会检查旧 URL）。
 - **改 id**：必须同时重命名文件、移动 `content/assets/entries/{id}/`、更新所有 `{ to: 'entry', type, id }` 链接、测试/文档与示例；id 在社团内跨 type 唯一（`ENTRY_ID_COLLISION`）。旧 URL 失效。
-- **跨 type 移动**：文件移到新的 `{type-dir}`，会按新 type schema 校验（`activity` 有 `milestones`，`gallery` 无正文且必须有 `images`，`workshop` 无 `milestones`）；assets 目录仍用同一 id；更新链接中的 `type`。必要时拆为删除+新增，并保留归档。
+- **跨 type 移动**：文件移到新的 `{type-dir}`，会按新 type schema 校验（`activity` 有事件字段与 `milestones`，`workshop` 是文创：无事件字段、可填 `authors`，`gallery` 无正文且必须有 `images`）；assets 目录仍用同一 id；更新链接中的 `type`。必要时拆为删除+新增，并保留归档。
 - **跨社团移动**：id 在新社团必须唯一；私有资源移到新社团的 `content/assets/entries/{id}/`；链接中的 `club` 更新；检查目标社团的模板/组件覆盖与 scope；源社团共享资源计数变化（可能产生警告）。通常按“新社团内容新增 + 旧社团内容归档”分步处理。
 - **批量操作**：先建立明确映射（旧路径→新路径、旧 id→新 id、旧 slug→新 slug），一次只做一类；用 `git mv`；每批后运行 `pnpm check`，最后 `pnpm test`/`pnpm build`。不要在一条命令里做不可逆的批量 `rm`；先 `--dry-run`/先列清单并让用户确认。
 - **分支**：只改条目/私有资源/社团 about 的内容移动走 `club/<slug>`；若同时改社团 meta、共享资源、站点页或导航，拆成维护 PR。跨社团涉及多个社团分支时，由维护者协调两个 `club/<slug>` 分支/PR，不要在一个社团分支里改另一个社团的内容。

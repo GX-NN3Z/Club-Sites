@@ -5,12 +5,23 @@ import type { ResolvedMemberListProps } from '../../schemas/component-props';
 type Props = ResolvedMemberListProps;
 const { members } = Astro.props;
 ---
+
 <ul class="member-list">
   {members.map((member) => (
-    <li>
-      {member.avatar && <Image image={member.avatar} />}
-      <strong>{member.name}</strong>
-      {member.role && <span>{member.role}</span>}
+    <li class="member">
+      {member.avatar ? (
+        <div class="member__avatar">
+          <Image image={member.avatar} />
+        </div>
+      ) : (
+        <span class="member__avatar member__avatar--monogram" aria-hidden="true">
+          {Array.from(member.name)[0] ?? ''}
+        </span>
+      )}
+      <div class="member__identity">
+        <strong class="member__name">{member.name}</strong>
+        {member.role && <span class="member__role">{member.role}</span>}
+      </div>
     </li>
   ))}
 </ul>

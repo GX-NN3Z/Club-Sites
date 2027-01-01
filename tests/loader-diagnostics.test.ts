@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
+import { installClubFixtures } from './helpers/club-fixtures';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 const tempRoots: string[] = [];
@@ -33,6 +34,9 @@ async function runLoader(
   const tempRoot = await mkdtemp(join(tmpdir(), 'club-site-loader-diag-'));
   tempRoots.push(tempRoot);
   await cp(join(repoRoot, 'src'), join(tempRoot, 'src'), { recursive: true });
+  // Demo clubs are test fixtures now; install them so loader diagnostics
+  // exercise the real club content tree.
+  await installClubFixtures(tempRoot);
   for (const file of ['tsconfig.json', 'package.json']) {
     await cp(join(repoRoot, file), join(tempRoot, file));
   }
@@ -46,16 +50,8 @@ async function runLoader(
     'utf8',
   );
   await symlink(join(repoRoot, 'node_modules'), join(tempRoot, 'node_modules'), 'dir');
-  await writeFile(
-    join(tempRoot, 'src/site/content/pages/index.mdx'),
-    VALID_INDEX_PAGE,
-    'utf8',
-  );
-  await writeFile(
-    join(tempRoot, 'src/site/content/pages/about.mdx'),
-    VALID_ABOUT_PAGE,
-    'utf8',
-  );
+  await writeFile(join(tempRoot, 'src/site/content/pages/index.mdx'), VALID_INDEX_PAGE, 'utf8');
+  await writeFile(join(tempRoot, 'src/site/content/pages/about.mdx'), VALID_ABOUT_PAGE, 'utf8');
   await mutate(tempRoot);
 
   const env: NodeJS.ProcessEnv = {
@@ -77,11 +73,7 @@ async function runLoader(
   };
 }
 
-async function addFrontmatterLine(
-  root: string,
-  relative: string,
-  line: string,
-): Promise<void> {
+async function addFrontmatterLine(root: string, relative: string, line: string): Promise<void> {
   const file = join(root, relative);
   const text = await readFile(file, 'utf8');
   await writeFile(file, text.replace(/^---\n/, `---\n${line}\n`), 'utf8');
@@ -122,10 +114,7 @@ describe('loader diagnostics', () => {
 
   it('reports a missing entry title as a SCHEMA diagnostic with file and field', async () => {
     const { status, output } = await runLoader(async (root) => {
-      const file = join(
-        root,
-        'src/clubs/robotics/content/entries/activities/open-day.mdx',
-      );
+      const file = join(root, 'src/clubs/robotics/content/entries/activities/open-day.mdx');
       const text = await readFile(file, 'utf8');
       await writeFile(file, text.replace(/^title:.*\n/m, ''), 'utf8');
     });
@@ -159,10 +148,7 @@ describe('loader diagnostics', () => {
   it('still validates _examples content and fails the build', async () => {
     const { status, output } = await runLoader(async (root) => {
       await writeFile(
-        join(
-          root,
-          'src/clubs/robotics/content/_examples/entries/activities/example-activity.mdx',
-        ),
+        join(root, 'src/clubs/robotics/content/_examples/entries/activities/example-activity.mdx'),
         `---
 summary: 缺少 title 的示例
 startAt: '2027-04-01T10:00:00+08:00'
@@ -261,9 +247,7 @@ title: 示例其他社团页
     expect(status).not.toBe(0);
     expect(output).toContain('CONTENT_UNKNOWN');
     expect(output).toContain('src/clubs/robotics/content/pages/other.mdx');
-    expect(output).toContain(
-      'src/clubs/robotics/content/_examples/pages/other.mdx',
-    );
+    expect(output).toContain('src/clubs/robotics/content/_examples/pages/other.mdx');
   }, 120_000);
 
   it('reports a forbidden type field on a club about page', async () => {

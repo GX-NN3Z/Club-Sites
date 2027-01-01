@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { installClubFixtures } from './helpers/club-fixtures';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 let tempRoot = '';
@@ -40,6 +41,9 @@ function replaceOnce(contents: string, from: string, to: string): string {
 beforeAll(async () => {
   tempRoot = await mkdtemp(join(tmpdir(), 'club-site-build-'));
   await cp(join(repoRoot, 'src'), join(tempRoot, 'src'), { recursive: true });
+  // The production `src/clubs/` tree is intentionally empty; demo clubs live
+  // under `tests/fixtures/site/clubs` and are overlaid for this build only.
+  await installClubFixtures(tempRoot);
   for (const file of ['tsconfig.json', 'package.json']) {
     await cp(join(repoRoot, file), join(tempRoot, file));
   }
@@ -60,10 +64,7 @@ beforeAll(async () => {
     join(tempRoot, 'src/clubs/robotics/content/assets/entries/open-day/cover.png'),
     join(tempRoot, 'src/clubs/robotics/content/assets/entries/open-day/COVER2.PNG'),
   );
-  const openDayPath = join(
-    tempRoot,
-    'src/clubs/robotics/content/entries/activities/open-day.mdx',
-  );
+  const openDayPath = join(tempRoot, 'src/clubs/robotics/content/entries/activities/open-day.mdx');
   const openDayContent = await readFile(openDayPath, 'utf8');
   // GFM tables and footnotes must render through the production MDX pipeline,
   // not merely pass validation; append them to an entry body in the temp copy.
@@ -89,11 +90,7 @@ beforeAll(async () => {
     'attachments:\n  - src: agenda.txt\n    label: 活动日程\n',
     'attachments:\n  - src: agenda.txt\n    label: 活动日程\n  - src: cover.png\n    label: 封面原图\n',
   );
-  await writeFile(
-    openDayPath,
-    `${openDayWithFixtures}${gfmBlock}`,
-    'utf8',
-  );
+  await writeFile(openDayPath, `${openDayWithFixtures}${gfmBlock}`, 'utf8');
 
   // Test-only probe: proves the content loader actually persists path-derived
   // fields for both entries and site pages. It is not part of the real site.
@@ -109,7 +106,9 @@ const entries = await getCollection('content');
   );
 
   // A draft image outside the model must never reach the Vite image pipeline.
-  await mkdir(join(tempRoot, 'src/clubs/robotics/content/assets/entries/_secret'), { recursive: true });
+  await mkdir(join(tempRoot, 'src/clubs/robotics/content/assets/entries/_secret'), {
+    recursive: true,
+  });
   await writeFile(
     join(tempRoot, 'src/clubs/robotics/content/assets/entries/_secret/leak.png'),
     'not a png',
@@ -242,10 +241,9 @@ describe('vertical slice build', () => {
   });
 
   it('leaves no test-only data-* hooks in the production HTML', async () => {
-    const hook = /\sdata-(?:badge|external|gallery|timeline|tabs|code-block|cta|layout|table|field|template|template-override)=/;
-    const pages = (await allFiles(join(tempRoot, 'dist'))).filter((file) =>
-      file.endsWith('.html'),
-    );
+    const hook =
+      /\sdata-(?:badge|external|gallery|timeline|tabs|code-block|cta|layout|table|field|template|template-override)=/;
+    const pages = (await allFiles(join(tempRoot, 'dist'))).filter((file) => file.endsWith('.html'));
     expect(pages.some((file) => basename(file) === '404.html')).toBe(true);
     for (const file of pages) {
       const html = await readFile(file, 'utf8');
@@ -256,8 +254,17 @@ describe('vertical slice build', () => {
   it('renders local images through the optimized pipeline and external images as plain img', async () => {
     const gallery = await readPage('robotics/gallery/robot-gallery/index.html');
     expect(gallery).toMatch(/\/_astro\/local\.[A-Za-z0-9_-]+\.webp/);
-    expect(gallery).toMatch(/<img[^>]*src="https:\/\/picsum\.photos\/seed\/robot-gallery\/640\/360"/);
+    expect(gallery).toMatch(
+      /<img[^>]*src="https:\/\/picsum\.photos\/seed\/robot-gallery\/640\/360"/,
+    );
     expect(gallery).not.toContain('data-external=');
+    // The gallery links to full-size images and ships a JS-enhanced lightbox
+    // dialog that falls back to plain links without JavaScript.
+    expect(gallery).toContain('class="gallery"');
+    expect(gallery).toContain('class="gallery__link"');
+    expect(gallery).toContain('target="_blank"');
+    expect(gallery).toContain('class="gallery__dialog"');
+    expect(gallery).toContain('aria-label="图片预览"');
 
     // The uppercase COVER2.PNG is referenced by the fixture. Vite may dedupe
     // its emitted filename with an identical asset, but the build only
@@ -267,7 +274,9 @@ describe('vertical slice build', () => {
 
     const photoWalk = await readPage('photography/activity/photo-walk/index.html');
     expect(photoWalk).toMatch(/\/_astro\/cover\.[A-Za-z0-9_-]+\.webp/);
-    expect(photoWalk).toMatch(/<img[^>]*src="https:\/\/picsum\.photos\/seed\/photo-body\/640\/360"/);
+    expect(photoWalk).toMatch(
+      /<img[^>]*src="https:\/\/picsum\.photos\/seed\/photo-body\/640\/360"/,
+    );
   });
 
   it('does not build drafts, archive or underscore-prefixed files', async () => {
@@ -326,24 +335,35 @@ describe('vertical slice build', () => {
     expect(files.some((file) => file.includes('example'))).toBe(false);
   });
 
-  it('builds the workshop type with shared event rendering', async () => {
+  it('builds the workshop type as a creative-work portfolio', async () => {
     const workshop = await readPage('robotics/workshop/firmware-lab/index.html');
-    expect(workshop).toContain('机器人固件工作坊');
-    expect(workshop).toContain('时长：2.5 小时');
-    expect(workshop).toContain('参与：社团成员');
-    expect(workshop).toContain('线下活动');
-    expect(workshop).toContain('2027年3月8日');
+    expect(workshop).toContain('固件实验室明信片');
+    expect(workshop).toContain('把固件课上画的状态机重新画成一套明信片与贴纸。');
+    expect(workshop).toContain('作者');
+    expect(workshop).toContain('爱丽丝');
+    expect(workshop).toContain('鲍勃');
+    expect(workshop).toContain('文创');
+    expect(workshop).toContain('明信片');
     expect(workshop).not.toMatch(/class="[^"]*activity-template--robotics/);
+    // A creative work is not an event: no date, duration, location or hosts.
+    expect(workshop).not.toContain('时长：');
+    expect(workshop).not.toContain('线下活动');
+    expect(workshop).not.toContain('2027年3月8日');
+    expect(workshop).not.toContain('参与：');
+    expect(workshop).not.toContain('主办：');
 
     const index = await readPage('robotics/workshop/index.html');
-    expect(index).toContain('机器人固件工作坊');
-    expect(index).toContain('面向动手实践的短期课程与训练。');
-    expect(index).toContain('按人工精选顺序与开始时间排列。');
-    expect(index).toContain('2027年3月8日 14:00');
+    expect(index).toContain('固件实验室明信片');
+    expect(index).toContain('社团创作与制作的文化创意作品。');
+    expect(index).toContain('按人工精选顺序排列。');
+    expect(index).not.toContain('2027年3月8日');
   });
 
   it('renders tags, online/participants, map links, videos and attachments', async () => {
     const entry = await readPage('robotics/activity/open-day/index.html');
+    expect(entry).toContain('作者');
+    expect(entry).toContain('爱丽丝');
+    expect(entry).toContain('鲍勃');
     expect(entry).toMatch(/<p class="tags">.*?机器人.*?开放日.*?<\/p>/);
     expect(entry).toContain('时长：2 小时');
     expect(entry).toContain('线下活动');
@@ -380,6 +400,101 @@ describe('vertical slice build', () => {
     expect(distFiles).toContain(join(tempRoot, 'dist', ...imageHref.slice(1).split('/')));
   });
 
+  it('falls back to hosts as 主持 when an activity has no authors', async () => {
+    const photoWalk = await readPage('photography/activity/photo-walk/index.html');
+    expect(photoWalk).toContain('主持');
+    expect(photoWalk).toContain('卡罗尔');
+    expect(photoWalk).not.toContain('作者');
+  });
+
+  it('renders a TOC on activity details that links to the MDX headings', async () => {
+    const openDay = await readPage('robotics/activity/open-day/index.html');
+    const tocMatch = openDay.match(/<nav[^>]*id="toc"[^>]*>/);
+    expect(tocMatch, 'TOC nav').not.toBeNull();
+    expect(tocMatch![0]).toContain('class="toc"');
+    expect(tocMatch![0]).toContain('aria-label="本页目录"');
+    expect(openDay).toContain('href="#活动介绍"');
+    expect(openDay).toContain('href="#活动安排"');
+    expect(openDay).toContain('<h2 id="活动介绍">活动介绍</h2>');
+    expect(openDay).toContain('<h2 id="活动安排">活动安排</h2>');
+
+    const photoWalk = await readPage('photography/activity/photo-walk/index.html');
+    expect(photoWalk).toContain('id="toc"');
+    expect(photoWalk).toContain('aria-label="本页目录"');
+    expect(photoWalk).toContain('href="#活动介绍"');
+
+    // Galleries are YAML-only with no body headings, so no TOC is emitted.
+    const gallery = await readPage('robotics/gallery/robot-gallery/index.html');
+    expect(gallery).not.toContain('id="toc"');
+  });
+
+  it('shows authors on activity and creative-work lists and falls back to the club name', async () => {
+    const activities = await readPage('robotics/activity/index.html');
+    expect(activities).toContain('作者：');
+    expect(activities).toContain('爱丽丝、鲍勃');
+    expect(activities).toContain('2027年3月1日 14:00');
+
+    const workshops = await readPage('robotics/workshop/index.html');
+    expect(workshops).toContain('作者：');
+    expect(workshops).toContain('爱丽丝、鲍勃');
+    expect(workshops).toContain('按人工精选顺序排列。');
+
+    // photo-walk only declares hosts; list summaries know authors only, so the
+    // club name is the fallback and no 作者 label is shown.
+    const photoActivities = await readPage('photography/activity/index.html');
+    expect(photoActivities).not.toContain('作者：');
+    expect(photoActivities).toContain('摄影社');
+  });
+
+  it('renders the site index with clubs, upcoming activities and the type directory', async () => {
+    const home = await readPage('index.html');
+    expect(home).toContain('机器人社');
+    expect(home).toContain('摄影社');
+    expect(home).toContain('href="/robotics"');
+    expect(home).toContain('href="/photography"');
+    expect(home).toContain('接下来');
+    expect(home).toContain('href="/robotics/activity/open-day"');
+    expect(home).toContain('href="/photography/activity/photo-walk"');
+    expect(home).toContain('作者：爱丽丝、鲍勃');
+    // Creative works are not events and stay out of the upcoming/recent lists.
+    expect(home).not.toContain('固件实验室明信片');
+    expect(home).toContain('按类型找社团');
+    expect(home).toContain('href="/robotics/workshop"');
+    expect(home).toContain('href="/photography/gallery"');
+    // photography has no workshop entries, so its type-list link is omitted.
+    expect(home).not.toContain('href="/photography/workshop"');
+  });
+
+  it('renders the club home with featured, latest and type sections', async () => {
+    const html = await readPage('robotics/index.html');
+    expect(html).toContain('<h1>机器人社</h1>');
+    expect(html).toContain('精选');
+    expect(html).toContain('最新');
+    expect(html).toContain('内容分类');
+    expect(html).toContain('href="/robotics/activity"');
+    expect(html).toContain('href="/robotics/workshop"');
+    expect(html).toContain('href="/robotics/gallery"');
+    expect(html).toContain('机器人开放日');
+    expect(html).toContain('固件实验室明信片');
+    expect(html).toContain('机器人活动图集');
+    expect(html).toContain('作者：爱丽丝、鲍勃');
+  });
+
+  it('renders gallery list pages and falls back to the club name for bylines', async () => {
+    const roboticsGallery = await readPage('robotics/gallery/index.html');
+    expect(roboticsGallery).toContain('<h1>图库</h1>');
+    expect(roboticsGallery).toContain('全部图库');
+    expect(roboticsGallery).toContain('按人工精选顺序排列。');
+    expect(roboticsGallery).toContain('href="/robotics/gallery/robot-gallery"');
+    expect(roboticsGallery).toContain('机器人活动图集');
+    // Galleries have no authors, so the summary byline falls back to the club.
+    expect(roboticsGallery).toMatch(/class="entry-byline"[^>]*>机器人社<\/p>/);
+
+    const photographyGallery = await readPage('photography/gallery/index.html');
+    expect(photographyGallery).toContain('href="/photography/gallery/photo-gallery"');
+    expect(photographyGallery).toContain('城市摄影图集');
+  });
+
   it('renders GFM tables and footnotes in entry bodies', async () => {
     const entry = await readPage('robotics/activity/open-day/index.html');
     expect(entry).toContain('<table');
@@ -413,11 +528,14 @@ describe('vertical slice build', () => {
     expect(files.some((file) => basename(file) === '404.html')).toBe(true);
 
     const html = await readFile(join(distRoot, '404.html'), 'utf8');
-    expect(html).toContain('<h1>页面不存在</h1>');
+    expect(html).toMatch(/<h1[^>]*>这一页没被收进册子<\/h1>/);
     expect(html.match(/<h1\b/g) ?? []).toHaveLength(1);
     expect(html).toContain('<meta name="robots" content="noindex">');
     expect(html).not.toContain('rel="canonical"');
-    expect(html).toContain('<a href="/">返回首页</a>');
+    expect(html).toMatch(/<a[^>]*href="\/"[^>]*>\s*返回首页\s*<\/a>/);
+    // With clubs present the 404 page also offers the club directory.
+    expect(html).toContain('aria-label="社团目录"');
+    expect(html).toContain('href="/robotics"');
 
     const sitemap = await readFile(join(distRoot, 'sitemap.xml'), 'utf8');
     expect(sitemap).not.toContain('/404');
@@ -436,10 +554,11 @@ describe('vertical slice build', () => {
       const withoutStyles = html
         .replace(/<style[^>]*>[\s\S]*?<\/style>/g, '')
         .replace(/<script[^>]*>[\s\S]*?<\/script>/g, '');
-      const levels = [...withoutStyles.matchAll(/<h([1-6])\b/g)].map((match) =>
-        Number(match[1]),
-      );
-      expect(levels.filter((level) => level === 1), file).toHaveLength(1);
+      const levels = [...withoutStyles.matchAll(/<h([1-6])\b/g)].map((match) => Number(match[1]));
+      expect(
+        levels.filter((level) => level === 1),
+        file,
+      ).toHaveLength(1);
       expect(levels[0], file).toBe(1);
       let previous = levels[0];
       for (const level of levels.slice(1)) {
@@ -479,9 +598,7 @@ describe('vertical slice build', () => {
   });
 
   it('keeps SEO titles distinct for club, type-list and entry pages', async () => {
-    expect(await readPage('robotics/index.html')).toContain(
-      '<title>机器人社 · 社团展示站</title>',
-    );
+    expect(await readPage('robotics/index.html')).toContain('<title>机器人社 · 社团展示站</title>');
     expect(await readPage('robotics/about/index.html')).toContain(
       '<title>关于机器人社 · 社团展示站</title>',
     );
@@ -556,7 +673,10 @@ describe('vertical slice build', () => {
     const pagePaths = (await htmlFiles(distRoot))
       .filter((file) => !file.includes('debug-content'))
       .map((file) => {
-        const relative = file.slice(distRoot.length + 1).split('\\').join('/');
+        const relative = file
+          .slice(distRoot.length + 1)
+          .split('\\')
+          .join('/');
         return relative === 'index.html' ? '/' : `/${relative.replace(/\/index\.html$/, '')}`;
       });
     expect(new Set(pagePaths).size).toBe(pagePaths.length);
@@ -578,7 +698,7 @@ describe('vertical slice build', () => {
     expect(files.some((file) => file.includes('example-activity'))).toBe(false);
   });
 
-  it('references every emitted _astro asset from at least one HTML page', async () => {
+  it('references every emitted _astro asset from at least one HTML page or stylesheet', async () => {
     const distRoot = join(tempRoot, 'dist');
     const files = await allFiles(distRoot);
     const htmlPages = await Promise.all(
@@ -590,6 +710,14 @@ describe('vertical slice build', () => {
     const referenced = new Set<string>();
     for (const { html } of htmlPages) {
       for (const match of html.matchAll(/\/_astro\/([A-Za-z0-9_.-]+)/g)) {
+        referenced.add(match[1]);
+      }
+    }
+    // Font subsets are referenced from the emitted stylesheet rather than
+    // from an HTML page, so stylesheets count as valid references too.
+    for (const file of files.filter((item) => item.endsWith('.css'))) {
+      const css = await readFile(file, 'utf8');
+      for (const match of css.matchAll(/\/_astro\/([A-Za-z0-9_.-]+)/g)) {
         referenced.add(match[1]);
       }
     }
@@ -612,17 +740,20 @@ describe('vertical slice build', () => {
     for (const relative of [
       'src/site/content/_drafts/wip.mdx',
       'src/site/content/_examples/pages/index.mdx',
-      'src/clubs/robotics/content/_archive/old.mdx',
+      'tests/fixtures/site/clubs/robotics/content/_archive/old.mdx',
       'src/site/content/assets/shared/site-cover.png',
-      'src/clubs/robotics/content/pages/about.mdx',
-      'src/clubs/photography/content/pages/about.md',
-      'src/clubs/robotics/content/_examples/pages/about.mdx',
+      'tests/fixtures/site/clubs/robotics/content/pages/about.mdx',
+      'tests/fixtures/site/clubs/photography/content/pages/about.md',
+      'tests/fixtures/site/clubs/robotics/content/_examples/pages/about.mdx',
     ]) {
       expect(existsSync(join(repoRoot, relative)), relative).toBe(true);
     }
     expect(
-      existsSync(join(repoRoot, 'src/clubs/photography/content/pages/about.mdx')),
+      existsSync(join(repoRoot, 'tests/fixtures/site/clubs/photography/content/pages/about.mdx')),
     ).toBe(false);
+    // Demo clubs are not part of the site tree: builds only see them after the
+    // test helper overlays the fixtures.
+    expect(existsSync(join(repoRoot, 'src/clubs'))).toBe(false);
 
     const example = await readFile(
       join(repoRoot, 'src/site/content/_examples/pages/index.mdx'),
@@ -633,21 +764,22 @@ describe('vertical slice build', () => {
       'title: [未闭合的 YAML',
     );
     expect(
-      await readFile(join(repoRoot, 'src/clubs/robotics/content/_archive/old.mdx'), 'utf8'),
+      await readFile(
+        join(repoRoot, 'tests/fixtures/site/clubs/robotics/content/_archive/old.mdx'),
+        'utf8',
+      ),
     ).toContain('title: [未闭合的 YAML');
-    const cover = await readFile(
-      join(repoRoot, 'src/site/content/assets/shared/site-cover.png'),
-    );
+    const cover = await readFile(join(repoRoot, 'src/site/content/assets/shared/site-cover.png'));
     expect(cover.length).toBeGreaterThan(0);
     const exampleAbout = await readFile(
-      join(repoRoot, 'src/clubs/robotics/content/_examples/pages/about.mdx'),
+      join(repoRoot, 'tests/fixtures/site/clubs/robotics/content/_examples/pages/about.mdx'),
       'utf8',
     );
     expect(exampleAbout).toContain('title: 示例社团 about');
     expect(exampleAbout).toContain('src="club:default-cover.png"');
     expect(exampleAbout).not.toContain('src="default-cover.png"');
     const photographyAbout = await readFile(
-      join(repoRoot, 'src/clubs/photography/content/pages/about.md'),
+      join(repoRoot, 'tests/fixtures/site/clubs/photography/content/pages/about.md'),
       'utf8',
     );
     expect(photographyAbout).toContain('关于摄影社');

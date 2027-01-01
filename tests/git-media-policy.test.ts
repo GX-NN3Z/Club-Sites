@@ -17,7 +17,7 @@ describe('pre-commit media policy', () => {
       findBlockedMedia(
         [
           'src/site/content/assets/brand/og.png',
-          'src/clubs/photography/content/assets/shared/default-cover.png',
+          'tests/fixtures/site/clubs/photography/content/assets/shared/default-cover.png',
           'src/clubs/example/content/assets/cover.webp',
           'src/clubs/example/content/assets/clip.webm',
           'src/clubs/example/content/assets/anim.gif',
@@ -53,6 +53,21 @@ describe('pre-commit media policy', () => {
     expect(isAllowedMedia('src/site/content/assets/brand/OG.png', rules)).toBe(false);
     expect(isAllowedMedia('copy/src/site/content/assets/brand/og.png', rules)).toBe(false);
     expect(isMediaFile('src/lib/site-url.ts')).toBe(false);
+  });
+
+  it('moves the demo-club media exceptions to the test fixtures instead of the site tree', () => {
+    const fixtures = 'tests/fixtures/site/clubs';
+    const roboticsCover = `${fixtures}/robotics/content/assets/entries/open-day/cover.png`;
+    expect(isAllowedMedia(roboticsCover, rules)).toBe(true);
+    expect(
+      isAllowedMedia(`${fixtures}/photography/content/assets/shared/default-cover.png`, rules),
+    ).toBe(true);
+    // The site tree no longer contains demo clubs, so the old paths must not be
+    // kept as allowlisted exceptions.
+    expect(
+      isAllowedMedia('src/clubs/robotics/content/assets/entries/open-day/cover.png', rules),
+    ).toBe(false);
+    expect([...rules.paths].filter((path) => path.startsWith('src/clubs/'))).toEqual([]);
   });
 
   it('keeps every media file currently tracked by the repository allowlisted', () => {

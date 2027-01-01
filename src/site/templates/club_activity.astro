@@ -1,13 +1,25 @@
 ---
 import ClubLayout from '../layouts/ClubLayout.astro';
-import type { EntryProps } from '../../schemas/template-props';
 import EventDetail from '../partials/EventDetail.astro';
+import type { EntryProps } from '../../schemas/template-props';
 
 type Props = EntryProps<'activity'>;
-const { site, seo, theme, club, entry, content, media, components } = Astro.props;
-const actions = [{ label: '返回活动列表', to: { to: 'type-list' as const, type: 'activity' as const } }];
+const { site, seo, theme, club, entry, content, headings, media, components, urls } = Astro.props;
+const actions = [
+  { label: '返回活动列表', to: { to: 'type-list' as const, type: 'activity' as const } },
+];
+const clubHref = urls.resolve({ to: 'club-index' });
 ---
-<ClubLayout site={site} club={club} seo={seo} theme={theme} components={components} pageHeading={false}>
+
+<ClubLayout
+  site={site}
+  club={club}
+  seo={seo}
+  theme={theme}
+  components={components}
+  pageHeading={false}
+  clubHref={clubHref}
+>
   <EventDetail
     entry={entry}
     media={media}
@@ -16,5 +28,6 @@ const actions = [{ label: '返回活动列表', to: { to: 'type-list' as const, 
     components={components}
     content={content}
     actions={actions}
+    headings={headings}
   />
 </ClubLayout>

@@ -10,6 +10,12 @@ import type { BoundComponents } from './component-props';
 
 export type MdxContent = AstroComponentFactory;
 
+export type ContentHeading = {
+  depth: number;
+  slug: string;
+  text: string;
+};
+
 export type ResolvedNav = {
   label: string;
   href: string;
@@ -29,6 +35,7 @@ export type SiteView = {
   homeHref: string;
   icon?: string;
   nav: ResolvedNav[];
+  clubs: ClubLink[];
   footer?: string;
   externalImageHosts: string[];
 };
@@ -50,6 +57,8 @@ export type ClubView = {
 export type EntrySummary = {
   id: string;
   type: EntryType;
+  club: string;
+  clubName: string;
   title: string;
   summary?: string;
   cover?: ResolvedImage;
@@ -57,6 +66,7 @@ export type EntrySummary = {
   startAtLabel?: string;
   order?: number;
   tags?: string[];
+  authors?: string[];
   to: LinkTarget;
 };
 
@@ -77,13 +87,27 @@ export type ClubSummary = {
   intro: string;
   logo?: ResolvedImage;
   defaultCover?: ResolvedImage;
+  theme: ResolvedTheme;
   to: LinkTarget;
+};
+
+export type SiteTypeClub = {
+  label: string;
+  href: string;
+  logo?: ResolvedImage;
+};
+
+export type SiteTypeGroup = {
+  type: EntryType;
+  meta: TypeMeta;
+  clubs: SiteTypeClub[];
 };
 
 export type SiteIndexData = {
   clubs: ClubSummary[];
   upcoming: EntrySummary[];
   recentPast: EntrySummary[];
+  byType: SiteTypeGroup[];
 };
 
 export type TypeGroup = {
@@ -120,8 +144,19 @@ export type PageServices = {
 };
 
 export type PageContext =
-  | (PageServices & { kind: 'site'; page: 'index'; data: SiteIndexData; content?: MdxContent })
-  | (PageServices & { kind: 'site'; page: 'about'; content: MdxContent })
+  | (PageServices & {
+      kind: 'site';
+      page: 'index';
+      data: SiteIndexData;
+      content?: MdxContent;
+      headings: ContentHeading[];
+    })
+  | (PageServices & {
+      kind: 'site';
+      page: 'about';
+      content: MdxContent;
+      headings: ContentHeading[];
+    })
   | (PageServices & { kind: 'not-found' })
   | (PageServices & {
       kind: 'club';
@@ -135,6 +170,7 @@ export type PageContext =
       page: 'about';
       data: ClubAboutData;
       content?: MdxContent;
+      headings: ContentHeading[];
     })
   | (PageServices & {
       kind: 'type-list';
@@ -147,6 +183,7 @@ export type PageContext =
       club: ClubView;
       entry: Entry;
       content?: MdxContent;
+      headings: ContentHeading[];
       media: EntryMedia;
     });
 

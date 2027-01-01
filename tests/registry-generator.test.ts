@@ -91,6 +91,7 @@ describe('generateRegistry', () => {
 
   it('rejects a club override of a site-only template', async () => {
     const root = await makeRoot();
+    await mkdir(join(root, 'src/clubs/robotics/templates'), { recursive: true });
     await writeFile(join(root, 'src/clubs/robotics/templates/index.astro'), '<div />');
     await expect(generateRegistry(root)).rejects.toThrow('不能覆盖站点模板');
   });
@@ -104,9 +105,7 @@ describe('generateRegistry', () => {
   it('rejects a site template without a contract instead of writing a broken registry', async () => {
     const root = await makeRoot();
     await writeFile(join(root, 'src/site/templates/helper.astro'), '<div />');
-    await expect(generateRegistry(root)).rejects.toThrow(
-      '存在没有契约的站点模板: helper.astro',
-    );
+    await expect(generateRegistry(root)).rejects.toThrow('存在没有契约的站点模板: helper.astro');
   });
 
   it('generates unique identifiers when Unicode or punctuated clubs override the same template/component', async () => {

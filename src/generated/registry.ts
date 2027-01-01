@@ -27,8 +27,6 @@ import C_MemberList from '../site/components/MemberList.astro';
 import C_Table from '../site/components/Table.astro';
 import C_Tabs from '../site/components/Tabs.astro';
 import C_Timeline from '../site/components/Timeline.astro';
-import CT_robotics_club_activity from '../clubs/robotics/templates/club_activity.astro';
-import CC_robotics_Badge from '../clubs/robotics/components/Badge.astro';
 
 export type _check_T_about = Assert<Compatible<ComponentProps<typeof T_about>, TemplateContracts["about"]>>;
 export type _check_T_club_about = Assert<Compatible<ComponentProps<typeof T_club_about>, TemplateContracts["club_about"]>>;
@@ -53,8 +51,6 @@ export type _check_C_MemberList = Assert<Compatible<ComponentProps<typeof C_Memb
 export type _check_C_Table = Assert<Compatible<ComponentProps<typeof C_Table>, ComponentResolvedContracts["Table"]>>;
 export type _check_C_Tabs = Assert<Compatible<ComponentProps<typeof C_Tabs>, ComponentResolvedContracts["Tabs"]>>;
 export type _check_C_Timeline = Assert<Compatible<ComponentProps<typeof C_Timeline>, ComponentResolvedContracts["Timeline"]>>;
-export type _check_CT_robotics_club_activity = Assert<Compatible<ComponentProps<typeof CT_robotics_club_activity>, TemplateContracts["club_activity"]>>;
-export type _check_CC_robotics_Badge = Assert<Compatible<ComponentProps<typeof CC_robotics_Badge>, ComponentResolvedContracts["Badge"]>>;
 
 export const siteTemplates = {
   "about": T_about,
@@ -71,9 +67,6 @@ export const siteTemplates = {
 } as const;
 
 export const clubTemplates = {
-  "robotics": {
-    "club_activity": CT_robotics_club_activity,
-  },
 } as const;
 
 export const siteComponents = {
@@ -92,9 +85,6 @@ export const siteComponents = {
 } as const;
 
 export const clubComponents = {
-  "robotics": {
-    "Badge": CC_robotics_Badge,
-  },
 } as const;
 
 export const registry = { siteTemplates, clubTemplates, siteComponents, clubComponents };

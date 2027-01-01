@@ -1,0 +1,212 @@
+---
+import ImageView from '../components/Image.astro';
+import type { ClubSummary } from '../../schemas/template-props';
+import type { LinkResolverPort } from '../../schemas/links';
+
+interface Props {
+  clubs: ClubSummary[];
+  urls: LinkResolverPort;
+  aboutHref: string;
+}
+
+const { clubs, urls, aboutHref } = Astro.props;
+---
+
+<section class="section club-wall" id="clubs" aria-labelledby="club-wall-title">
+  <div class="section__header">
+    <h2 class="section__title" id="club-wall-title">
+      社团
+    </h2>
+  </div>
+
+  {clubs.length > 0 ? (
+    <ul class="club-wall__grid">
+      {clubs.map((club) => (
+        <li>
+          <a
+            class="club-sticker"
+            href={urls.resolve(club.to)}
+            style={`--club-primary:${club.theme.primary};--club-accent:${club.theme.accent};`}
+          >
+            <span class="club-sticker__mark">
+              {club.logo ? (
+                <ImageView image={club.logo} />
+              ) : (
+                <span class="club-sticker__monogram" aria-hidden="true">
+                  {club.name.slice(0, 1)}
+                </span>
+              )}
+            </span>
+            <span class="club-sticker__body">
+              <span class="club-sticker__name">{club.name}</span>
+              <span class="club-sticker__intro">{club.intro}</span>
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <div class="club-wall__empty">
+      <div class="club-wall__empty-sheet" aria-hidden="true">
+        <span></span>
+        <span></span>
+        <span></span>
+        <span></span>
+      </div>
+      <div class="club-wall__empty-copy">
+        <p>社团正在陆续入驻。</p>
+        <a class="button button--quiet" href={aboutHref}>
+          先了解这个站点
+        </a>
+      </div>
+    </div>
+  )}
+</section>
+
+<style>
+  .club-wall__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    gap: clamp(1rem, 2.5vw, 1.75rem);
+    padding: 0.25rem 0.5rem 0.75rem 0.25rem;
+    margin: 0;
+    list-style: none;
+  }
+
+  .club-wall__grid > li {
+    min-width: 0;
+  }
+
+  .club-sticker {
+    --tilt: 0deg;
+    display: grid;
+    gap: 1rem;
+    min-height: 100%;
+    padding: 1rem;
+    border: 1.5px solid var(--color-text);
+    border-radius: var(--radius-sticker);
+    background: color-mix(in srgb, var(--club-primary) 10%, var(--color-surface));
+    box-shadow: 0.35rem 0.35rem 0 var(--club-primary);
+    color: var(--color-text);
+    text-decoration: none;
+    transform: rotate(var(--tilt));
+    transition:
+      transform 160ms ease,
+      box-shadow 160ms ease;
+  }
+
+  .club-sticker:nth-child(3n + 1) {
+    --tilt: -0.8deg;
+  }
+
+  .club-sticker:nth-child(3n + 2) {
+    --tilt: 0.7deg;
+  }
+
+  .club-sticker:hover {
+    box-shadow: 0.45rem 0.45rem 0 var(--club-primary);
+    transform: rotate(0deg) translateY(-3px);
+  }
+
+  .club-sticker__mark {
+    display: grid;
+    width: 4.5rem;
+    height: 4.5rem;
+    place-items: center;
+    padding: 0.35rem;
+    border: 1px solid var(--color-text);
+    border-radius: 1rem;
+    background: var(--color-surface);
+    overflow: hidden;
+  }
+
+  .club-sticker__mark :global(.image-figure) {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+  }
+
+  .club-sticker__mark :global(.image-figure img) {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .club-sticker__monogram {
+    display: grid;
+    width: 100%;
+    height: 100%;
+    place-items: center;
+    border-radius: 0.65rem;
+    background: var(--color-background);
+    font-family: var(--font-display);
+    font-size: 2.4rem;
+    line-height: 1;
+  }
+
+  .club-sticker__body {
+    display: grid;
+    gap: 0.3rem;
+    align-content: start;
+  }
+
+  .club-sticker__name {
+    font-family: var(--font-display);
+    font-size: 1.65rem;
+    line-height: 1;
+  }
+
+  .club-sticker__intro {
+    color: var(--color-muted);
+    font-size: 0.92rem;
+    line-height: 1.55;
+  }
+
+  .club-wall__empty {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: clamp(1.5rem, 4vw, 3rem);
+    align-items: center;
+    padding: clamp(1rem, 3vw, 2rem);
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  .club-wall__empty-sheet {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.75rem;
+    padding: 0.5rem 0.75rem 0.75rem 0.5rem;
+  }
+
+  .club-wall__empty-sheet span {
+    aspect-ratio: 1;
+    border: 1.5px dashed var(--line-strong);
+    border-radius: var(--radius-sticker);
+    background: var(--color-background);
+  }
+
+  .club-wall__empty-sheet span:nth-child(2) {
+    transform: rotate(3deg);
+  }
+
+  .club-wall__empty-sheet span:nth-child(3) {
+    transform: rotate(-2deg);
+  }
+
+  .club-wall__empty-copy p {
+    margin: 0 0 1rem;
+    color: var(--color-muted);
+  }
+
+  @media (max-width: 700px) {
+    .club-wall__empty {
+      grid-template-columns: 1fr;
+    }
+
+    .club-wall__empty-sheet {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>

@@ -27,7 +27,7 @@ export function makeSiteInput(overrides: Partial<RawSiteInput> = {}): RawSiteInp
     },
     typesMetaRaw: {
       activity: { label: '活动', pluralLabel: '活动' },
-      workshop: { label: '工作坊', pluralLabel: '工作坊' },
+      workshop: { label: '文创', pluralLabel: '文创' },
       gallery: { label: '图库', pluralLabel: '图库' },
     },
     clubMetaRaw: {

@@ -51,9 +51,7 @@ describe('site model preflight', () => {
   it('includes a not-found route without changing site page routes', () => {
     const { model } = analyzeSite(makeSiteInput());
     const notFound = model.routes.filter((route) => route.kind === 'not-found');
-    expect(notFound).toEqual([
-      { kind: 'not-found', template: 'not_found', pathSegments: ['404'] },
-    ]);
+    expect(notFound).toEqual([{ kind: 'not-found', template: 'not_found', pathSegments: ['404'] }]);
     expect(model.routes.filter((route) => route.kind === 'site')).toHaveLength(2);
   });
 
@@ -65,8 +63,7 @@ describe('site model preflight', () => {
     };
     const error = analyzeSite(input).diagnostics.find(
       (item) =>
-        item.code === 'TEMPLATE_MISSING' &&
-        item.file === 'src/site/templates/not_found.astro',
+        item.code === 'TEMPLATE_MISSING' && item.file === 'src/site/templates/not_found.astro',
     );
     expect(error).toBeTruthy();
   });
@@ -117,14 +114,20 @@ describe('site model preflight', () => {
   });
 
   it('requires exactly one index and one about site page', () => {
-    const missing = makeSiteInput({ contents: makeSiteInput().contents.filter((item) => item.kind === 'entry') });
-    expect(analyzeSite(missing).diagnostics.some((item) => item.code === 'SITE_PAGE_MISSING')).toBe(true);
+    const missing = makeSiteInput({
+      contents: makeSiteInput().contents.filter((item) => item.kind === 'entry'),
+    });
+    expect(analyzeSite(missing).diagnostics.some((item) => item.code === 'SITE_PAGE_MISSING')).toBe(
+      true,
+    );
 
     const base = makeSiteInput();
     const duplicate = makeSiteInput({
       contents: [...base.contents, { ...base.contents[1] }],
     });
-    expect(analyzeSite(duplicate).diagnostics.some((item) => item.code === 'SITE_PAGE_DUPLICATE')).toBe(true);
+    expect(
+      analyzeSite(duplicate).diagnostics.some((item) => item.code === 'SITE_PAGE_DUPLICATE'),
+    ).toBe(true);
   });
 
   it('keeps case-distinct file ids distinct even when slugs are overridden', () => {
@@ -160,9 +163,7 @@ describe('site model preflight', () => {
     ];
     const { diagnostics } = analyzeSite(input);
     expect(
-      diagnostics.some(
-        (item) => item.code === 'SHARED_SINGLE_REF' && item.severity === 'warning',
-      ),
+      diagnostics.some((item) => item.code === 'SHARED_SINGLE_REF' && item.severity === 'warning'),
     ).toBe(true);
   });
 
@@ -210,7 +211,7 @@ describe('site model preflight', () => {
     expect(analyzeSite(input).diagnostics.some((item) => item.code === 'SCHEMA')).toBe(true);
   });
 
-  it('supports workshop as a timed type without activity-specific branches', () => {
+  it('supports workshop as a non-timed body type with authors and without activity branches', () => {
     const input = makeSiteInput();
     input.contents.push({
       kind: 'entry',
@@ -218,22 +219,48 @@ describe('site model preflight', () => {
       data: {
         club: 'robotics',
         type: 'workshop',
-        title: '固件工作坊',
-        startAt: '2027-03-08T14:00:00+08:00',
-        endAt: '2027-03-08T16:30:00+08:00',
-        duration: '2.5 小时',
+        title: '固件文创徽章',
+        authors: ['爱丽丝'],
       },
-      body: '',
+      body: '## 设计说明\n\n正文',
     });
     const { model, diagnostics } = analyzeSite(input);
     expect(diagnostics.filter((item) => item.severity === 'error')).toEqual([]);
-    const route = model.routes.find(
-      (item) => item.kind === 'entry' && item.type === 'workshop',
-    );
+    const route = model.routes.find((item) => item.kind === 'entry' && item.type === 'workshop');
     expect(route).toBeTruthy();
     if (route?.kind !== 'entry') throw new Error('wrong route');
     expect(route.id).toBe('firmware');
     expect(route.pathSegments).toEqual(['robotics', 'workshop', 'firmware']);
+    const entry = model.entries.find((item) => item.type === 'workshop' && item.id === 'firmware');
+    expect(entry?.data).toMatchObject({ authors: ['爱丽丝'] });
+    // Workshop is not timed, so time/duration diagnostics never apply to it.
+    expect(
+      diagnostics.some((item) =>
+        ['TIME_FORMAT', 'TIME_RANGE', 'DURATION_FORMAT', 'DURATION_MISMATCH'].includes(item.code),
+      ),
+    ).toBe(false);
+  });
+
+  it('rejects event fields on a workshop entry during preflight', () => {
+    const input = makeSiteInput();
+    input.contents.push({
+      kind: 'entry',
+      filePath: 'src/clubs/robotics/content/entries/workshops/firmware.mdx',
+      data: {
+        club: 'robotics',
+        type: 'workshop',
+        title: '固件文创徽章',
+        startAt: '2027-03-08T14:00:00+08:00',
+      },
+      body: '',
+    });
+    const error = analyzeSite(input).diagnostics.find(
+      (item) =>
+        item.code === 'SCHEMA' &&
+        item.file === 'src/clubs/robotics/content/entries/workshops/firmware.mdx',
+    );
+    expect(error).toBeTruthy();
+    expect(error?.field).toBe('startAt');
   });
 
   it('checks duration against endAt and reports unparseable durations', () => {
@@ -242,19 +269,17 @@ describe('site model preflight', () => {
       endAt: '2027-03-01T16:00:00+08:00',
       duration: '1 小时',
     });
-    expect(
-      analyzeSite(input).diagnostics.some((item) => item.code === 'DURATION_MISMATCH'),
-    ).toBe(true);
+    expect(analyzeSite(input).diagnostics.some((item) => item.code === 'DURATION_MISMATCH')).toBe(
+      true,
+    );
 
     (input.contents[0].data as Record<string, unknown>).duration = '两个钟头';
-    expect(
-      analyzeSite(input).diagnostics.some((item) => item.code === 'DURATION_FORMAT'),
-    ).toBe(true);
+    expect(analyzeSite(input).diagnostics.some((item) => item.code === 'DURATION_FORMAT')).toBe(
+      true,
+    );
 
     (input.contents[0].data as Record<string, unknown>).duration = '2 小时';
-    expect(
-      analyzeSite(input).diagnostics.filter((item) => item.severity === 'error'),
-    ).toEqual([]);
+    expect(analyzeSite(input).diagnostics.filter((item) => item.severity === 'error')).toEqual([]);
   });
 
   it('validates map links, external videos and local attachments', () => {
@@ -275,9 +300,7 @@ describe('site model preflight', () => {
     Object.assign(input.contents[0].data, {
       videos: [{ src: 'https://example.com/recap.mp4' }],
     });
-    expect(
-      analyzeSite(input).diagnostics.filter((item) => item.severity === 'error'),
-    ).toEqual([]);
+    expect(analyzeSite(input).diagnostics.filter((item) => item.severity === 'error')).toEqual([]);
 
     const gallery = makeSiteInput();
     gallery.contents.push({
@@ -291,9 +314,7 @@ describe('site model preflight', () => {
         videos: [{ src: 'http://example.com/v.mp4' }],
       },
     });
-    expect(
-      analyzeSite(gallery).diagnostics.some((item) => item.code === 'VIDEO_URL'),
-    ).toBe(true);
+    expect(analyzeSite(gallery).diagnostics.some((item) => item.code === 'VIDEO_URL')).toBe(true);
   });
 
   it('validates structural image format, size and duplicate names', () => {
@@ -407,9 +428,7 @@ describe('site model preflight', () => {
     const { model, diagnostics } = analyzeSite(input);
     expect(diagnostics.filter((item) => item.severity === 'error')).toEqual([]);
     expect(model.entries.some((entry) => entry.example && entry.id === 'demo')).toBe(true);
-    expect(
-      model.routes.some((route) => route.kind === 'entry' && route.id === 'demo'),
-    ).toBe(false);
+    expect(model.routes.some((route) => route.kind === 'entry' && route.id === 'demo')).toBe(false);
   });
 
   it('does not let examples satisfy shared-asset reference counting', () => {
@@ -456,17 +475,15 @@ describe('site model preflight', () => {
       data: {
         club: 'robotics',
         type: 'workshop',
-        title: '同 id 工作坊',
-        startAt: '2027-03-02T10:00:00+08:00',
+        title: '同 id 文创',
+        authors: ['爱丽丝'],
       },
       body: '',
     });
     const { diagnostics } = analyzeSite(input);
     const collision = diagnostics.find((item) => item.code === 'ENTRY_ID_COLLISION');
     expect(collision).toBeTruthy();
-    expect(collision?.file).toBe(
-      'src/clubs/robotics/content/entries/workshops/open-day.mdx',
-    );
+    expect(collision?.file).toBe('src/clubs/robotics/content/entries/workshops/open-day.mdx');
     expect(collision?.message).toContain('跨 type');
     // Slugs stay scoped per (club, type): URLs include the type segment.
     expect(diagnostics.some((item) => item.code === 'SLUG_COLLISION')).toBe(false);
@@ -530,8 +547,7 @@ describe('site model preflight', () => {
     Object.assign(input.contents[1].data, { description: '旧描述字段' });
     const { diagnostics } = analyzeSite(input);
     const error = diagnostics.find(
-      (item) =>
-        item.code === 'SCHEMA' && item.file === 'src/site/content/pages/index.mdx',
+      (item) => item.code === 'SCHEMA' && item.file === 'src/site/content/pages/index.mdx',
     );
     expect(error).toBeTruthy();
     expect(error?.field).toBe('description');
@@ -542,9 +558,7 @@ describe('site model preflight', () => {
     Object.assign(input.contents[1].data, {
       cover: { src: 'site:images/missing.png', alt: '缺失封面' },
     });
-    const error = analyzeSite(input).diagnostics.find(
-      (item) => item.code === 'ASSET_NOT_FOUND',
-    );
+    const error = analyzeSite(input).diagnostics.find((item) => item.code === 'ASSET_NOT_FOUND');
     expect(error?.file).toBe('src/site/content/pages/index.mdx');
     expect(error?.field).toBe('cover');
   });
@@ -555,8 +569,7 @@ describe('site model preflight', () => {
       Object.assign(input.contents[1].data, { slug });
       const diagnostics = analyzeSite(input).diagnostics;
       const error = diagnostics.find(
-        (item) =>
-          item.code === 'SLUG' && item.file === 'src/site/content/pages/index.mdx',
+        (item) => item.code === 'SLUG' && item.file === 'src/site/content/pages/index.mdx',
       );
       expect(error, `slug=${JSON.stringify(slug)}`).toBeTruthy();
       expect(error?.field).toBe('slug');
@@ -601,8 +614,7 @@ describe('site model preflight', () => {
       Object.assign(input.contents[0].data, { slug });
       const diagnostics = analyzeSite(input).diagnostics;
       const error = diagnostics.find(
-        (item) =>
-          item.code === 'SLUG' && item.file?.endsWith('activities/open-day.mdx'),
+        (item) => item.code === 'SLUG' && item.file?.endsWith('activities/open-day.mdx'),
       );
       expect(error, `slug=${JSON.stringify(slug)}`).toBeTruthy();
       expect(error?.field).toBe('slug');
@@ -688,15 +700,13 @@ describe('site model preflight', () => {
     ];
     const extraResult = analyzeSite(extra);
     expect(extraResult.model.clubs[0].logo?.src).toBe('club:logo.png');
-    expect(
-      extraResult.diagnostics.some((item) => item.code === 'STRUCTURAL_AMBIGUOUS'),
-    ).toBe(false);
+    expect(extraResult.diagnostics.some((item) => item.code === 'STRUCTURAL_AMBIGUOUS')).toBe(
+      false,
+    );
     // `logo.old.png` is an ordinary shared asset, not a structural resource.
     expect(
       extraResult.diagnostics.some(
-        (item) =>
-          item.code === 'SHARED_UNUSED' &&
-          item.ref === 'club:robotics/logo.old.png',
+        (item) => item.code === 'SHARED_UNUSED' && item.ref === 'club:robotics/logo.old.png',
       ),
     ).toBe(true);
   });
@@ -736,12 +746,8 @@ describe('site model preflight', () => {
     const { model, diagnostics } = analyzeSite(input);
     expect(diagnostics.filter((item) => item.severity === 'error')).toEqual([]);
     const members = model.clubs[0].meta.members;
-    expect(members.find((member) => member.id === 'foo')?.avatar?.src).toBe(
-      'club:members/foo.png',
-    );
-    expect(members.find((member) => member.id === 'a.b')?.avatar?.src).toBe(
-      'club:members/a.b.png',
-    );
+    expect(members.find((member) => member.id === 'foo')?.avatar?.src).toBe('club:members/foo.png');
+    expect(members.find((member) => member.id === 'a.b')?.avatar?.src).toBe('club:members/a.b.png');
   });
 
   it('omits empty type-list nav targets but keeps other nav diagnostics', () => {
@@ -762,9 +768,7 @@ describe('site model preflight', () => {
       members: [],
       links: [],
     };
-    expect(
-      analyzeSite(input).diagnostics.some((item) => item.code === 'LINK_TARGET'),
-    ).toBe(false);
+    expect(analyzeSite(input).diagnostics.some((item) => item.code === 'LINK_TARGET')).toBe(false);
 
     const broken = makeSiteInput();
     (broken.clubMetaRaw.robotics as Record<string, unknown>).nav = [
@@ -778,11 +782,8 @@ describe('site model preflight', () => {
 
   it('keeps explicit content type-list links strict even when the list is empty', () => {
     const input = makeSiteInput();
-    input.contents[0].body =
-      "<Link to={{ to: 'type-list', type: 'workshop' }}>工作坊</Link>";
-    expect(
-      analyzeSite(input).diagnostics.some((item) => item.code === 'LINK_TARGET'),
-    ).toBe(true);
+    input.contents[0].body = "<Link to={{ to: 'type-list', type: 'workshop' }}>工作坊</Link>";
+    expect(analyzeSite(input).diagnostics.some((item) => item.code === 'LINK_TARGET')).toBe(true);
   });
 
   it('exposes resolveNav on createLinkResolver', () => {
@@ -812,9 +813,7 @@ describe('site model preflight', () => {
       resolver.resolveNav({ to: 'type-list', type: 'activity', club: 'nope' }),
     ).toThrow();
     // The content-link API stays strict.
-    expect(() =>
-      resolver.resolve({ to: 'type-list', type: 'workshop' }, 'robotics'),
-    ).toThrow();
+    expect(() => resolver.resolve({ to: 'type-list', type: 'workshop' }, 'robotics')).toThrow();
   });
 
   it('does not count meta seo.ogImage as a shared content owner', () => {
@@ -875,9 +874,7 @@ describe('site model preflight', () => {
       site: [...REQUIRED_TEMPLATES, 'extra'],
       clubs: {},
     };
-    const error = analyzeSite(input).diagnostics.find(
-      (item) => item.code === 'TEMPLATE_UNKNOWN',
-    );
+    const error = analyzeSite(input).diagnostics.find((item) => item.code === 'TEMPLATE_UNKNOWN');
     expect(error).toBeTruthy();
     expect(error?.file).toBe('src/site/templates/extra.astro');
   });
@@ -891,8 +888,7 @@ describe('site model preflight', () => {
     });
     const fields = analyzeSite(input)
       .diagnostics.filter(
-        (item) =>
-          item.code === 'SCHEMA' && item.file === 'src/site/content/pages/index.mdx',
+        (item) => item.code === 'SCHEMA' && item.file === 'src/site/content/pages/index.mdx',
       )
       .map((item) => item.field)
       .sort();
@@ -975,9 +971,7 @@ describe('site model preflight', () => {
     const clubError = analyzeSite(wrongClub).diagnostics.find(
       (item) => item.code === 'ENTRY_IDENTITY',
     );
-    expect(clubError?.file).toBe(
-      'src/clubs/robotics/content/entries/activities/open-day.mdx',
-    );
+    expect(clubError?.file).toBe('src/clubs/robotics/content/entries/activities/open-day.mdx');
     expect(clubError?.field).toBe('club');
 
     const wrongType = makeSiteInput();
@@ -992,20 +986,16 @@ describe('site model preflight', () => {
     const gap = makeSiteInput();
     (gap.siteMetaRaw as Record<string, unknown>).timezone = 'America/New_York';
     Object.assign(gap.contents[0].data, { startAt: '2027-03-14 02:30' });
-    const gapError = analyzeSite(gap).diagnostics.find(
-      (item) => item.code === 'TIME_FORMAT',
-    );
-    expect(gapError?.file).toBe(
-      'src/clubs/robotics/content/entries/activities/open-day.mdx',
-    );
+    const gapError = analyzeSite(gap).diagnostics.find((item) => item.code === 'TIME_FORMAT');
+    expect(gapError?.file).toBe('src/clubs/robotics/content/entries/activities/open-day.mdx');
     expect(gapError?.field).toBe('startAt');
     expect(gapError?.message).toContain('DST');
 
     const fallBack = makeSiteInput();
     (fallBack.siteMetaRaw as Record<string, unknown>).timezone = 'America/New_York';
     Object.assign(fallBack.contents[0].data, { startAt: '2027-11-07 01:30' });
-    const fallBackCodes = analyzeSite(fallBack).diagnostics
-      .filter((item) => item.severity === 'error')
+    const fallBackCodes = analyzeSite(fallBack)
+      .diagnostics.filter((item) => item.severity === 'error')
       .map((item) => item.code);
     expect(fallBackCodes).not.toContain('TIME_FORMAT');
     expect(fallBackCodes).not.toContain('TIME_RANGE');
@@ -1076,8 +1066,7 @@ describe('site model preflight', () => {
     missingTitle.contents.push(clubAboutContent({ title: undefined }));
     const titleError = analyzeSite(missingTitle).diagnostics.find(
       (item) =>
-        item.code === 'SCHEMA' &&
-        item.file === 'src/clubs/robotics/content/pages/about.mdx',
+        item.code === 'SCHEMA' && item.file === 'src/clubs/robotics/content/pages/about.mdx',
     );
     expect(titleError?.field).toBe('title');
 
@@ -1086,8 +1075,7 @@ describe('site model preflight', () => {
       input.contents.push(clubAboutContent({ slug }));
       const slugError = analyzeSite(input).diagnostics.find(
         (item) =>
-          item.code === 'SLUG' &&
-          item.file === 'src/clubs/robotics/content/pages/about.mdx',
+          item.code === 'SLUG' && item.file === 'src/clubs/robotics/content/pages/about.mdx',
       );
       expect(slugError, `slug=${JSON.stringify(slug)}`).toBeTruthy();
       expect(slugError?.field).toBe('slug');
@@ -1114,12 +1102,10 @@ describe('site model preflight', () => {
         bytes: 100,
       },
     ];
-    clubShared.contents.push(
-      clubAboutContent({ cover: { src: 'club:photo.png', alt: '封面' } }),
+    clubShared.contents.push(clubAboutContent({ cover: { src: 'club:photo.png', alt: '封面' } }));
+    expect(analyzeSite(clubShared).diagnostics.filter((item) => item.severity === 'error')).toEqual(
+      [],
     );
-    expect(
-      analyzeSite(clubShared).diagnostics.filter((item) => item.severity === 'error'),
-    ).toEqual([]);
 
     const siteShared = makeSiteInput();
     siteShared.assetFiles = [
@@ -1134,9 +1120,9 @@ describe('site model preflight', () => {
     siteShared.contents.push(
       clubAboutContent({ cover: { src: 'site:images/photo.png', alt: '封面' } }),
     );
-    expect(
-      analyzeSite(siteShared).diagnostics.filter((item) => item.severity === 'error'),
-    ).toEqual([]);
+    expect(analyzeSite(siteShared).diagnostics.filter((item) => item.severity === 'error')).toEqual(
+      [],
+    );
   });
 
   it('validates club page MDX images and links in the club context', () => {
@@ -1163,9 +1149,7 @@ describe('site model preflight', () => {
         },
       ),
     );
-    const errors = analyzeSite(input).diagnostics.filter(
-      (item) => item.severity === 'error',
-    );
+    const errors = analyzeSite(input).diagnostics.filter((item) => item.severity === 'error');
     expect(errors.map((item) => item.code)).toEqual(['LINK_TARGET']);
     expect(errors[0]?.file).toBe('src/clubs/robotics/content/pages/about.mdx');
     expect(errors[0]?.field).toBe('body');
@@ -1207,14 +1191,12 @@ describe('site model preflight', () => {
     // The example does not add a second content owner: only the entry counts.
     expect(
       diagnostics.some(
-        (item) =>
-          item.code === 'SHARED_SINGLE_REF' && item.ref === 'club:robotics/bg.png',
+        (item) => item.code === 'SHARED_SINGLE_REF' && item.ref === 'club:robotics/bg.png',
       ),
     ).toBe(true);
     expect(
       diagnostics.some(
-        (item) =>
-          item.code === 'SHARED_UNUSED' && item.ref === 'club:robotics/bg.png',
+        (item) => item.code === 'SHARED_UNUSED' && item.ref === 'club:robotics/bg.png',
       ),
     ).toBe(false);
   });
@@ -1234,15 +1216,12 @@ describe('site model preflight', () => {
     (input.contents[0].data as Record<string, unknown>).images = [
       { src: 'club:bg.png', alt: '背景' },
     ];
-    input.contents.push(
-      clubAboutContent({ cover: { src: 'club:bg.png', alt: '社团封面' } }),
-    );
+    input.contents.push(clubAboutContent({ cover: { src: 'club:bg.png', alt: '社团封面' } }));
     const { diagnostics } = analyzeSite(input);
     expect(diagnostics.filter((item) => item.severity === 'error')).toEqual([]);
     expect(
       diagnostics.some(
-        (item) =>
-          item.code === 'SHARED_UNUSED' || item.code === 'SHARED_SINGLE_REF',
+        (item) => item.code === 'SHARED_UNUSED' || item.code === 'SHARED_SINGLE_REF',
       ),
     ).toBe(false);
   });
@@ -1252,8 +1231,7 @@ describe('site model preflight', () => {
     input.contents.push(clubAboutContent({ description: '旧描述字段' }));
     const error = analyzeSite(input).diagnostics.find(
       (item) =>
-        item.code === 'SCHEMA' &&
-        item.file === 'src/clubs/robotics/content/pages/about.mdx',
+        item.code === 'SCHEMA' && item.file === 'src/clubs/robotics/content/pages/about.mdx',
     );
     expect(error).toBeTruthy();
     expect(error?.field).toBe('description');
@@ -1288,8 +1266,7 @@ describe('site model preflight', () => {
     ).toBe(true);
     expect(
       onlyPageDiagnostics.some(
-        (item) =>
-          item.code === 'SHARED_UNUSED' && item.ref === 'club:robotics/og.png',
+        (item) => item.code === 'SHARED_UNUSED' && item.ref === 'club:robotics/og.png',
       ),
     ).toBe(false);
 
@@ -1307,8 +1284,7 @@ describe('site model preflight', () => {
     expect(pageAndEntryDiagnostics.filter((item) => item.severity === 'error')).toEqual([]);
     expect(
       pageAndEntryDiagnostics.some(
-        (item) =>
-          item.code === 'SHARED_UNUSED' || item.code === 'SHARED_SINGLE_REF',
+        (item) => item.code === 'SHARED_UNUSED' || item.code === 'SHARED_SINGLE_REF',
       ),
     ).toBe(false);
   });
@@ -1329,17 +1305,13 @@ describe('site model preflight', () => {
       { src: 'club:body.png', alt: '背景' },
     ];
     input.contents.push(
-      clubAboutContent(
-        {},
-        { body: '<Image src="club:body.png" alt="正文图" />' },
-      ),
+      clubAboutContent({}, { body: '<Image src="club:body.png" alt="正文图" />' }),
     );
     const { diagnostics } = analyzeSite(input);
     expect(diagnostics.filter((item) => item.severity === 'error')).toEqual([]);
     expect(
       diagnostics.some(
-        (item) =>
-          item.code === 'SHARED_UNUSED' || item.code === 'SHARED_SINGLE_REF',
+        (item) => item.code === 'SHARED_UNUSED' || item.code === 'SHARED_SINGLE_REF',
       ),
     ).toBe(false);
   });

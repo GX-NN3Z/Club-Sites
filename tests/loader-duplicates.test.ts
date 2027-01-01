@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { installClubFixtures } from './helpers/club-fixtures';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 let tempRoot = '';
@@ -13,6 +14,9 @@ let exitStatus: number | null = null;
 beforeAll(async () => {
   tempRoot = await mkdtemp(join(tmpdir(), 'club-site-duplicate-'));
   await cp(join(repoRoot, 'src'), join(tempRoot, 'src'), { recursive: true });
+  // Demo clubs are test fixtures now; install them so the duplicate id check
+  // still collides with a real `open-day.mdx` entry.
+  await installClubFixtures(tempRoot);
   for (const file of ['tsconfig.json', 'package.json']) {
     await cp(join(repoRoot, file), join(tempRoot, file));
   }
