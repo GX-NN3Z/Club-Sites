@@ -29,4 +29,5 @@ export type NavItem = z.infer<typeof navItemSchema>;
 
 export interface LinkResolverPort {
   resolve(target: LinkTarget, currentClub?: string): string;
+  resolveNav(target: LinkTarget, currentClub?: string): string | undefined;
 }

@@ -1,0 +1,14 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import type { NotFoundProps } from '../../schemas/template-props';
+
+type Props = NotFoundProps;
+const { site, seo, theme } = Astro.props;
+---
+<BaseLayout site={site} seo={seo} theme={theme} noCanonical>
+  <section class="not-found">
+    <h1>页面不存在</h1>
+    <p>你访问的页面不存在，可能已被移动或删除。</p>
+    <p><a href={site.homeHref}>返回首页</a></p>
+  </section>
+</BaseLayout>

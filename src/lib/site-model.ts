@@ -105,6 +105,7 @@ export type SitePageRecord = {
 
 export type RouteSpec =
   | { kind: 'site'; page: 'index' | 'about'; template: 'index' | 'about'; pathSegments: string[] }
+  | { kind: 'not-found'; template: 'not_found'; pathSegments: string[] }
   | {
       kind: 'club';
       club: string;
@@ -538,6 +539,7 @@ function buildRoutes(
   const routes: RouteSpec[] = [
     { kind: 'site', page: 'index', template: 'index', pathSegments: [] },
     { kind: 'site', page: 'about', template: 'about', pathSegments: ['about'] },
+    { kind: 'not-found', template: 'not_found', pathSegments: ['404'] },
   ];
 
   const entriesByClubType = new Map<string, EntryRecord[]>();
@@ -592,7 +594,7 @@ function buildRoutes(
   return routes.sort((a, b) => a.pathSegments.join('/').localeCompare(b.pathSegments.join('/')));
 }
 
-const NON_OVERRIDABLE_TEMPLATES = new Set(['index', 'about']);
+const NON_OVERRIDABLE_TEMPLATES = new Set(['index', 'about', 'not_found']);
 
 /**
  * Cross-file validation over a normalized model. Shape errors are collected
@@ -641,7 +643,13 @@ export function validateSite(model: SiteModel): Diagnostic[] {
       file: 'src/schemas/content-types.ts',
     });
   }
-  const siteTemplateNames = new Set(['index', 'about', 'club_index', 'club_about']);
+  const siteTemplateNames = new Set([
+    'index',
+    'about',
+    'not_found',
+    'club_index',
+    'club_about',
+  ]);
   for (const type of TYPE_KEYS) {
     for (const template of [
       ENTRY_TYPES[type].detailTemplate,
@@ -661,6 +669,7 @@ export function validateSite(model: SiteModel): Diagnostic[] {
   const requiredTemplates = new Set([
     'index',
     'about',
+    'not_found',
     'club_index',
     'club_about',
     ...TYPE_KEYS.flatMap((type) => [

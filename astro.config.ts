@@ -3,6 +3,7 @@ import type { AstroIntegration } from 'astro';
 import { defineConfig } from 'astro/config';
 import mdx from '@astrojs/mdx';
 import { generateRegistry } from './src/lib/registry-generator';
+import { resolveSiteUrl } from './src/lib/site-url';
 
 const registryIntegration: AstroIntegration = {
   name: 'club-site-registry',
@@ -14,6 +15,6 @@ const registryIntegration: AstroIntegration = {
 };
 
 export default defineConfig({
-  site: 'https://example.com',
+  site: resolveSiteUrl(),
   integrations: [mdx(), registryIntegration],
 });

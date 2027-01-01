@@ -1,0 +1,19 @@
+---
+import { loadSite } from '../lib/load-site';
+import { assemblePage, getTemplate, type AssembleDeps } from '../lib/assemble-page';
+import { renderContent } from '../lib/astro-runtime';
+import { registry } from '../generated/registry';
+
+const model = await loadSite();
+const route = model.routes.find((item) => item.kind === 'not-found');
+if (!route) throw new Error('缺少 not-found 路由');
+const deps: AssembleDeps = {
+  registry,
+  renderContent,
+  now: new Date(),
+  base: import.meta.env.BASE_URL,
+};
+const context = await assemblePage(model, route, deps);
+const Template = getTemplate(registry, route);
+---
+<Template {...context} />

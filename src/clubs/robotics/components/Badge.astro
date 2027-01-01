@@ -5,3 +5,10 @@ type Props = ResolvedBadgeProps;
 const { text, variant = 'default' } = Astro.props;
 ---
 <span class={`badge badge-${variant} badge-robotics`}>{text}</span>
+
+<style>
+  .badge-robotics {
+    background: color-mix(in srgb, var(--color-accent) 30%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 45%, transparent);
+  }
+</style>

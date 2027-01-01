@@ -290,15 +290,19 @@ export function resolveFileRef(
   index: AssetIndex,
 ): ResolvedFile {
   const { record } = locateFileRef(ref, scope, index);
-  if (!record.url) {
+  // Images are indexed by the image pipeline (imageMetadata) rather than by
+  // the attachment URL glob, but an image may still be used as a downloadable
+  // file. Fall back to its build-time image URL so the link resolves.
+  const url = record.url || record.image?.src;
+  if (!url) {
     throw new AssetResolutionError({
       code: 'ASSET_FILE_URL',
-      message: `附件 "${ref.src}" 缺少构建期 URL；无法渲染下载链接。`,
+      message: `附件 "${ref.src}" 缺少构建期 URL 或图片元数据；无法渲染下载链接。`,
       ref: ref.src,
       looked: `${scopeLabel(scope.scope)} file URL`,
     });
   }
-  return { src: record.url, label: ref.label };
+  return { src: url, label: ref.label };
 }
 
 /**

@@ -10,15 +10,17 @@ interface Props {
   seo: ResolvedSeo;
   theme: ResolvedTheme;
   components: BoundComponents;
+  /** Render the club name as the page's h1 when the page has no Hero of its own. */
+  pageHeading?: boolean;
 }
 
-const { site, club, seo, theme, components } = Astro.props;
+const { site, club, seo, theme, components, pageHeading = true } = Astro.props;
 ---
 <BaseLayout site={site} seo={seo} theme={theme} nav={club.nav}>
   <section class="club-hero">
     {club.logo && <components.Image src={club.logo.src} alt={club.logo.alt} />}
     <div>
-      <h1>{club.name}</h1>
+      {pageHeading ? <h1>{club.name}</h1> : <p class="club-name">{club.name}</p>}
       <p>{club.intro}</p>
     </div>
   </section>

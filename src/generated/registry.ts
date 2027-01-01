@@ -14,6 +14,7 @@ import T_club_index from '../site/templates/club_index.astro';
 import T_club_workshop from '../site/templates/club_workshop.astro';
 import T_club_workshop_index from '../site/templates/club_workshop_index.astro';
 import T_index from '../site/templates/index.astro';
+import T_not_found from '../site/templates/not_found.astro';
 import C_Badge from '../site/components/Badge.astro';
 import C_CTA from '../site/components/CTA.astro';
 import C_Card from '../site/components/Card.astro';
@@ -39,6 +40,7 @@ export type _check_T_club_index = Assert<Compatible<ComponentProps<typeof T_club
 export type _check_T_club_workshop = Assert<Compatible<ComponentProps<typeof T_club_workshop>, TemplateContracts["club_workshop"]>>;
 export type _check_T_club_workshop_index = Assert<Compatible<ComponentProps<typeof T_club_workshop_index>, TemplateContracts["club_workshop_index"]>>;
 export type _check_T_index = Assert<Compatible<ComponentProps<typeof T_index>, TemplateContracts["index"]>>;
+export type _check_T_not_found = Assert<Compatible<ComponentProps<typeof T_not_found>, TemplateContracts["not_found"]>>;
 export type _check_C_Badge = Assert<Compatible<ComponentProps<typeof C_Badge>, ComponentResolvedContracts["Badge"]>>;
 export type _check_C_CTA = Assert<Compatible<ComponentProps<typeof C_CTA>, ComponentResolvedContracts["CTA"]>>;
 export type _check_C_Card = Assert<Compatible<ComponentProps<typeof C_Card>, ComponentResolvedContracts["Card"]>>;
@@ -65,6 +67,7 @@ export const siteTemplates = {
   "club_workshop": T_club_workshop,
   "club_workshop_index": T_club_workshop_index,
   "index": T_index,
+  "not_found": T_not_found,
 } as const;
 
 export const clubTemplates = {

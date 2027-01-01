@@ -5,11 +5,14 @@ type Props = ResolvedTimelineProps;
 const { items } = Astro.props;
 ---
 <ol class="timeline">
-  {items.map((item) => (
-    <li>
-      <time>{item.time}</time>
-      <strong>{item.label}</strong>
-      {item.desc && <p>{item.desc}</p>}
-    </li>
-  ))}
+  {items.map((item) => {
+    const dt = /^([01]\d|2[0-3]):[0-5]\d$/.test(item.time) ? item.time : undefined;
+    return (
+      <li>
+        <time datetime={dt}>{item.time}</time>
+        <strong>{item.label}</strong>
+        {item.desc && <p>{item.desc}</p>}
+      </li>
+    );
+  })}
 </ol>

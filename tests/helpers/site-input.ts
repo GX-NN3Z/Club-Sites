@@ -4,6 +4,7 @@ import type { RawSiteInput } from '../../src/lib/site-files';
 export const REQUIRED_TEMPLATES = [
   'index',
   'about',
+  'not_found',
   'club_index',
   'club_about',
   'club_activity',

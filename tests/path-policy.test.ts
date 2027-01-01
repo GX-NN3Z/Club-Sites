@@ -4,6 +4,7 @@ import {
   assertTypeRegistryEntry,
   createPathPolicy,
   isReservedClubSlug,
+  isReservedTypeUrlSegment,
   normalizeSlug,
   PathPolicyError,
 } from '../src/lib/path-policy';
@@ -80,6 +81,24 @@ describe('path policy', () => {
     }
     expect(isReservedClubSlug('about')).toBe(true);
     // `index` was verified to build and is intentionally not reserved for clubs.
+    expect(isReservedClubSlug('index')).toBe(false);
+    expect(assertSlug('index', { label: 'club', reserved: true })).toBe('index');
+  });
+
+  it('reserves 404 and root HTML file names while keeping index allowed for clubs', () => {
+    for (const name of ['404', 'index.html', '404.html']) {
+      expect(isReservedClubSlug(name)).toBe(true);
+      expect(isReservedTypeUrlSegment(name)).toBe(true);
+      expect(() => assertSlug(name, { label: 'club', reserved: true })).toThrow(PathPolicyError);
+      expect(() => assertSlug(name, { label: 'club', reserved: true })).toThrow('是保留字');
+      expect(() => assertTypeRegistryEntry('activity', name, 'activity')).toThrow(PathPolicyError);
+      // Entry ids and slugs are not reserved, so content may keep these names.
+      expect(assertSlug(name, { label: 'entry id', reserved: false })).toBe(name);
+      expect(assertSlug(name, { label: 'entry slug' })).toBe(name);
+    }
+    // Reservation is checked after ASCII case folding.
+    expect(() => assertSlug('404.HTML', { label: 'club', reserved: true })).toThrow('是保留字');
+    // `index` remains a valid club slug (the repository build accepts it).
     expect(isReservedClubSlug('index')).toBe(false);
     expect(assertSlug('index', { label: 'club', reserved: true })).toBe('index');
   });

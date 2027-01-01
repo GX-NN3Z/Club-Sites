@@ -84,6 +84,11 @@ const activityListRoute: RouteSpec = {
   template: 'club_activity_index',
   pathSegments: ['robotics', 'activity'],
 };
+const notFoundRoute: RouteSpec = {
+  kind: 'not-found',
+  template: 'not_found',
+  pathSegments: ['404'],
+};
 
 describe('assemblePage', () => {
   it('assembles the site index and narrows upcoming entries', async () => {
@@ -123,15 +128,21 @@ describe('assemblePage', () => {
     expect(getTemplate(registry, clubIndex)).toBe(registry.siteTemplates.club_index);
   });
 
-  it('excludes site pages from catch-all routes', () => {
+  it('excludes site pages and the not-found route from catch-all routes', () => {
     const routes = getCatchAllRoutes(makeModel());
     expect(routes.some((route) => route.kind === 'site')).toBe(false);
+    expect(routes.some((route) => route.kind === 'not-found')).toBe(false);
     expect(routes.map((route) => route.kind).sort()).toEqual([
       'club',
       'club',
       'entry',
       'type-list',
     ]);
+  });
+
+  it('resolves the not-found template from site templates', () => {
+    const registry = fakeRegistry();
+    expect(getTemplate(registry, notFoundRoute)).toBe(registry.siteTemplates.not_found);
   });
 
   it('uses the base-aware home href and formatted list dates', async () => {
@@ -202,9 +213,83 @@ describe('assemblePage', () => {
     const model = analyzeSite(input).model;
     const context = await assemblePage(model, activityListRoute, deps());
     if (context.kind !== 'type-list') throw new Error('wrong context');
-    expect(context.seo.description).toBe('活动介绍');
+    expect(context.seo.description).toBe('机器人社：活动介绍');
     expect(context.data.meta.intro).toBe('活动介绍');
     expect(context.data.meta.listIntro).toBe('列表说明');
+  });
+
+  it('prefixes listIntro with the club name when a type has no intro', async () => {
+    const input = makeSiteInput();
+    (input.typesMetaRaw as Record<string, unknown>).activity = {
+      label: '活动',
+      pluralLabel: '活动',
+      listIntro: '列表说明',
+    };
+    const model = analyzeSite(input).model;
+    const context = await assemblePage(model, activityListRoute, deps());
+    if (context.kind !== 'type-list') throw new Error('wrong context');
+    expect(context.seo.description).toBe('机器人社：列表说明');
+  });
+
+  it('treats an empty intro as missing and falls back to listIntro for type-list SEO', async () => {
+    const input = makeSiteInput();
+    (input.typesMetaRaw as Record<string, unknown>).activity = {
+      label: '活动',
+      pluralLabel: '活动',
+      intro: '',
+      listIntro: '列表说明',
+    };
+    const model = analyzeSite(input).model;
+    const context = await assemblePage(model, activityListRoute, deps());
+    if (context.kind !== 'type-list') throw new Error('wrong context');
+    expect(context.seo.description).toBe('机器人社：列表说明');
+    expect(context.seo.title).toBe('机器人社活动 · 社团展示站');
+  });
+
+  it('falls back to the club description when a type has no intro text', async () => {
+    const input = makeSiteInput();
+    (input.typesMetaRaw as Record<string, unknown>).activity = {
+      label: '活动',
+      pluralLabel: '活动',
+    };
+    const model = analyzeSite(input).model;
+    const context = await assemblePage(model, activityListRoute, deps());
+    if (context.kind !== 'type-list') throw new Error('wrong context');
+    expect(context.seo.description).toBe('简介');
+  });
+
+  it('uses the club intro as the club about description while club index keeps its SEO description', async () => {
+    const input = makeSiteInput();
+    (input.clubMetaRaw.robotics as Record<string, unknown>).intro = '社团简介正文';
+    (input.clubMetaRaw.robotics as Record<string, unknown>).seo = {
+      description: '社团 SEO 描述',
+    };
+    for (const content of input.contents) content.contentEntry = {};
+    const model = analyzeSite(input).model;
+
+    const aboutContext = await assemblePage(model, clubAboutRoute, deps());
+    expect(aboutContext.seo.description).toBe('社团简介正文');
+
+    const indexContext = await assemblePage(model, clubIndex, deps());
+    expect(indexContext.seo.description).toBe('社团 SEO 描述');
+  });
+
+  it('assembles the not-found page with site theme, noindex and no club', async () => {
+    const context = await assemblePage(makeModel(), notFoundRoute, deps());
+    expect(context.kind).toBe('not-found');
+    expect('club' in context).toBe(false);
+    expect(context.theme.primary).toBe('#111111');
+    expect(context.seo.title).toBe('页面不存在 · 社团展示站');
+    expect(context.seo.description).toBe('描述');
+    expect(context.seo.noindex).toBe(true);
+    expect(context.urls.resolve({ to: 'site-index' })).toBe('/');
+    expect(
+      context.urls.resolveNav({
+        to: 'type-list',
+        type: 'workshop',
+        club: 'robotics',
+      }),
+    ).toBeUndefined();
   });
 
   it('maps site page summary into the SEO description', async () => {
@@ -264,6 +349,11 @@ describe('assemblePage', () => {
       { label: '活动', href: '/robotics/activity' },
       { label: '关于', href: '/robotics/about' },
     ]);
+    // PageServices.urls exposes the same nav resolver with the page's club.
+    expect(context.urls.resolveNav({ to: 'type-list', type: 'workshop' })).toBeUndefined();
+    expect(context.urls.resolveNav({ to: 'type-list', type: 'activity' })).toBe(
+      '/robotics/activity',
+    );
   });
 
   it('omits empty type-list items from site nav even when they name a club explicitly', async () => {

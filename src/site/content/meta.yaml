@@ -19,6 +19,6 @@ footer: © 2027 社团展示站
 seo:
   description: 社团活动、工作坊与作品展示。
   ogImage:
-    src: site:brand/icon.svg
+    src: site:brand/og.png
     alt: 社团展示站图标
 externalImageHosts: []

@@ -40,7 +40,7 @@ async function runLoader(
   await writeFile(
     join(tempRoot, 'astro.config.ts'),
     config.replace(
-      "site: 'https://example.com',",
+      'site: resolveSiteUrl(),',
       "site: 'https://example.com',\n  cacheDir: './.astro-cache',",
     ),
     'utf8',
@@ -65,6 +65,7 @@ async function runLoader(
   };
   delete env.BASE_URL;
   delete env.MODE;
+  delete env.SITE_URL;
   const result = spawnSync(
     process.execPath,
     [join(repoRoot, 'node_modules/astro/bin/astro.mjs'), 'sync'],

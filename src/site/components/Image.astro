@@ -5,10 +5,21 @@ import type { ResolvedImageProps } from '../../schemas/component-props';
 
 type Props = ResolvedImageProps;
 const { image, caption } = Astro.props;
-const local = !image.external && typeof image.src !== 'string';
+const metadata = typeof image.src === 'string' ? undefined : image.src;
+const local = !image.external && metadata !== undefined;
+const svg = local && metadata?.format === 'svg';
 ---
 <figure class="image-figure">
-  {local ? (
+  {svg && metadata ? (
+    <img
+      src={metadata.src}
+      alt={image.alt}
+      width={image.width}
+      height={image.height}
+      loading="lazy"
+      decoding="async"
+    />
+  ) : local ? (
     <AstroImage src={image.src as ImageMetadata} alt={image.alt} loading="lazy" />
   ) : (
     <img

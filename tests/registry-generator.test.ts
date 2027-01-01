@@ -12,6 +12,15 @@ async function makeRoot(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), 'club-registry-'));
   await cp(join(repoRoot, 'src'), join(root, 'src'), { recursive: true });
   roots.push(root);
+  // `not_found` is a required site template. Keep this fixture self-contained
+  // even if the repository template has not landed yet: generation only needs
+  // a file to exist, the real template is exercised by the build tests.
+  const notFound = join(root, 'src/site/templates/not_found.astro');
+  try {
+    await readFile(notFound, 'utf8');
+  } catch {
+    await writeFile(notFound, '<div />', 'utf8');
+  }
   return root;
 }
 
@@ -49,13 +58,35 @@ describe('generateRegistry', () => {
     const output = await readFile(first.generatedPath, 'utf8');
     expect(output).toContain('club_workshop');
     expect(output).toContain('club_workshop_index');
+    expect(output).toContain('not_found');
     expect((await generateRegistry(root)).changed).toBe(false);
+  });
+
+  it('generates a TemplateContracts check for not_found', async () => {
+    const root = await makeRoot();
+    const result = await generateRegistry(root);
+    const output = await readFile(result.generatedPath, 'utf8');
+    expect(output).toContain("from '../site/templates/not_found.astro'");
+    expect(output).toContain('TemplateContracts["not_found"]');
+    expect(output).toContain('"not_found":');
   });
 
   it('rejects a missing required template', async () => {
     const root = await makeRoot();
     await rm(join(root, 'src/site/templates/club_workshop.astro'));
     await expect(generateRegistry(root)).rejects.toThrow('缺少全站模板');
+  });
+
+  it('rejects a missing not_found template', async () => {
+    const root = await makeRoot();
+    await rm(join(root, 'src/site/templates/not_found.astro'));
+    await expect(generateRegistry(root)).rejects.toThrow('not_found.astro');
+  });
+
+  it('rejects a club override of the not_found template', async () => {
+    const root = await makeRoot();
+    await addClubFiles(root, 'robotics', { template: 'not_found' });
+    await expect(generateRegistry(root)).rejects.toThrow('不能覆盖站点模板');
   });
 
   it('rejects a club override of a site-only template', async () => {

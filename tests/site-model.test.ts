@@ -13,6 +13,29 @@ describe('site model preflight', () => {
     expect(model.routes.some((route) => route.kind === 'entry')).toBe(true);
   });
 
+  it('includes a not-found route without changing site page routes', () => {
+    const { model } = analyzeSite(makeSiteInput());
+    const notFound = model.routes.filter((route) => route.kind === 'not-found');
+    expect(notFound).toEqual([
+      { kind: 'not-found', template: 'not_found', pathSegments: ['404'] },
+    ]);
+    expect(model.routes.filter((route) => route.kind === 'site')).toHaveLength(2);
+  });
+
+  it('requires a not_found site template', () => {
+    const input = makeSiteInput();
+    input.templateFiles = {
+      site: REQUIRED_TEMPLATES.filter((name) => name !== 'not_found'),
+      clubs: {},
+    };
+    const error = analyzeSite(input).diagnostics.find(
+      (item) =>
+        item.code === 'TEMPLATE_MISSING' &&
+        item.file === 'src/site/templates/not_found.astro',
+    );
+    expect(error).toBeTruthy();
+  });
+
   it('reports a missing private image on the field', () => {
     const input = makeSiteInput();
     (input.contents[0].data as Record<string, unknown>).cover = {
@@ -315,6 +338,19 @@ describe('site model preflight', () => {
     };
     expect(
       analyzeSite(input).diagnostics.some((item) => item.code === 'TEMPLATE_NOT_OVERRIDABLE'),
+    ).toBe(true);
+
+    const notFound = makeSiteInput();
+    notFound.templateFiles = {
+      site: [...REQUIRED_TEMPLATES],
+      clubs: { robotics: ['not_found'] },
+    };
+    expect(
+      analyzeSite(notFound).diagnostics.some(
+        (item) =>
+          item.code === 'TEMPLATE_NOT_OVERRIDABLE' &&
+          item.file === 'src/clubs/robotics/templates/not_found.astro',
+      ),
     ).toBe(true);
   });
 
@@ -876,21 +912,26 @@ describe('site model preflight', () => {
     ).toBe(true);
   });
 
-  it('rejects reserved club directory slugs such as sitemap.xml', () => {
-    const input = makeSiteInput();
-    input.clubMetaRaw['sitemap.xml'] = {
-      name: '站点地图',
-      intro: '保留字社团目录',
-      nav: [],
-      members: [],
-      links: [],
-    };
-    const diagnostics = analyzeSite(input).diagnostics;
-    expect(
-      diagnostics.some(
-        (item) => item.code === 'CLUB_SLUG_RESERVED' || item.code === 'CLUB_SLUG',
-      ),
-    ).toBe(true);
+  it('rejects reserved club directory slugs such as sitemap.xml, 404 and index.html', () => {
+    for (const slug of ['sitemap.xml', 'robots.txt', '404', 'index.html', '404.html']) {
+      const input = makeSiteInput();
+      input.clubMetaRaw[slug] = {
+        name: '保留字社团',
+        intro: '保留字社团目录',
+        nav: [],
+        members: [],
+        links: [],
+      };
+      const diagnostics = analyzeSite(input).diagnostics;
+      expect(
+        diagnostics.some(
+          (item) =>
+            (item.code === 'CLUB_SLUG_RESERVED' || item.code === 'CLUB_SLUG') &&
+            item.file === `src/clubs/${slug}`,
+        ),
+        `reserved club slug ${slug}`,
+      ).toBe(true);
+    }
   });
 
   it('reports entry club/type identity conflicts with the file path', () => {

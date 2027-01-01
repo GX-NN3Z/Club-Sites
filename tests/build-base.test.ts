@@ -18,7 +18,7 @@ beforeAll(async () => {
   await writeFile(
     join(tempRoot, 'astro.config.ts'),
     config.replace(
-      "site: 'https://example.com',",
+      'site: resolveSiteUrl(),',
       "site: 'https://example.com',\n  base: '/sub/',\n  cacheDir: './.astro-cache',",
     ),
     'utf8',
@@ -33,6 +33,7 @@ beforeAll(async () => {
     };
     delete env.BASE_URL;
     delete env.MODE;
+    delete env.SITE_URL;
     execFileSync(
       process.execPath,
       [join(repoRoot, 'node_modules/astro/bin/astro.mjs'), 'build'],
@@ -75,5 +76,13 @@ describe('base path build', () => {
   it('regenerates a missing registry at Astro config setup', async () => {
     const registry = await readFile(join(tempRoot, 'src/generated/registry.ts'), 'utf8');
     expect(registry).toContain('club_workshop');
+  });
+
+  it('builds a base-aware 404 page without a canonical link', async () => {
+    const notFound = await readFile(join(tempRoot, 'dist/404.html'), 'utf8');
+    expect(notFound).toContain('<h1>页面不存在</h1>');
+    expect(notFound).toMatch(/<a href="\/sub\/">返回首页<\/a>/);
+    expect(notFound).not.toContain('rel="canonical"');
+    expect(notFound).toContain('<meta name="robots" content="noindex">');
   });
 });

@@ -276,6 +276,7 @@ export async function assemblePage(
     });
     const urls = {
       resolve: (target: LinkTarget) => linkResolver.resolve(target, args.club),
+      resolveNav: (target: LinkTarget) => linkResolver.resolveNav(target, args.club),
     };
     const components = bindComponents({
       components: mergeComponents(deps.registry, args.club),
@@ -330,6 +331,9 @@ export async function assemblePage(
     const seo = resolveSeo({
       site: model.site,
       club: club.meta,
+      // The club about page is the intro page, so its summary/description is
+      // the club intro instead of the club's site-wide SEO description.
+      page: route.page === 'about' ? { summary: club.meta.intro } : undefined,
       fallbackTitle: route.page === 'about' ? `关于 ${club.meta.name}` : club.meta.name,
       resolveOgImage: (ref, layer) => resolveSeoImage(model, ref, layer, { club }),
     });
@@ -355,12 +359,15 @@ export async function assemblePage(
       model.site.timezone,
     );
     const theme = resolveTheme(model.site, club.meta);
+    // An empty intro string counts as missing so the list intro still acts as
+    // the fallback description instead of dropping to the club/page defaults.
+    const typeSummary = meta.intro || meta.listIntro;
     const seo = resolveSeo({
       site: model.site,
       club: club.meta,
       page: {
         title: `${club.meta.name}${meta.label}`,
-        summary: meta.intro ?? meta.listIntro,
+        summary: typeSummary ? `${club.meta.name}：${typeSummary}` : undefined,
       },
       fallbackTitle: meta.label,
       resolveOgImage: (ref, layer) => resolveSeoImage(model, ref, layer, { club }),
@@ -377,6 +384,22 @@ export async function assemblePage(
       kind: 'type-list',
       type: route.type,
       data,
+    };
+  }
+
+  if (route.kind === 'not-found') {
+    const bound = bind({});
+    const theme = resolveTheme(model.site);
+    const seo = resolveSeo({
+      site: model.site,
+      fallbackTitle: '页面不存在',
+      resolveOgImage: (ref, layer) => resolveSeoImage(model, ref, layer, {}),
+    });
+    return {
+      ...baseServices(bound),
+      theme,
+      seo: { ...seo, noindex: true },
+      kind: 'not-found',
     };
   }
 
@@ -485,14 +508,16 @@ function buildClubIndexData(model: SiteModel, club: ClubRecord): ClubIndexData {
 }
 
 export function getCatchAllRoutes(model: SiteModel): RouteSpec[] {
-  return model.routes.filter((route) => route.kind !== 'site');
+  return model.routes.filter(
+    (route) => route.kind !== 'site' && route.kind !== 'not-found',
+  );
 }
 
 export function getTemplate(
   registry: TemplateRegistry,
   route: RouteSpec,
 ): AstroComponentFactory {
-  if (route.kind === 'site') {
+  if (route.kind === 'site' || route.kind === 'not-found') {
     const template = registry.siteTemplates[route.template];
     if (!template) throw new Error(`缺少模板 "${route.template}"`);
     return template;

@@ -48,6 +48,7 @@ function makeBound() {
     },
     urls: {
       resolve: (target) => `/resolved/${target.to}`,
+      resolveNav: () => undefined,
     },
   });
   return { bound, captured, imageCalls };

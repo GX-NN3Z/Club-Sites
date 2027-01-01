@@ -122,6 +122,7 @@ export type PageServices = {
 export type PageContext =
   | (PageServices & { kind: 'site'; page: 'index'; data: SiteIndexData; content?: MdxContent })
   | (PageServices & { kind: 'site'; page: 'about'; content: MdxContent })
+  | (PageServices & { kind: 'not-found' })
   | (PageServices & {
       kind: 'club';
       club: ClubView;
@@ -150,6 +151,7 @@ export type PageContext =
 
 export type SiteIndexProps = Extract<PageContext, { kind: 'site'; page: 'index' }>;
 export type SiteAboutProps = Extract<PageContext, { kind: 'site'; page: 'about' }>;
+export type NotFoundProps = Extract<PageContext, { kind: 'not-found' }>;
 export type ClubIndexProps = Extract<PageContext, { kind: 'club'; page: 'index' }>;
 export type ClubAboutProps = Extract<PageContext, { kind: 'club'; page: 'about' }>;
 export type EntryProps<T extends EntryType> = Omit<
@@ -171,6 +173,7 @@ export type TypeListProps<T extends EntryType> = Omit<
 export type TemplateContracts = {
   index: SiteIndexProps;
   about: SiteAboutProps;
+  not_found: NotFoundProps;
   club_index: ClubIndexProps;
   club_about: ClubAboutProps;
 } & {

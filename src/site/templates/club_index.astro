@@ -6,7 +6,7 @@ type Props = ClubIndexProps;
 const { site, seo, theme, club, data, components } = Astro.props;
 const { Hero, Card, Link } = components;
 ---
-<ClubLayout site={site} club={club} seo={seo} theme={theme} components={components}>
+<ClubLayout site={site} club={club} seo={seo} theme={theme} components={components} pageHeading={false}>
   <Hero title={club.name} subtitle={club.intro} cover={club.banner ?? club.defaultCover} />
 
   {data.featured.length > 0 && (

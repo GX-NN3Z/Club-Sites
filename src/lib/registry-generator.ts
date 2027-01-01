@@ -74,6 +74,7 @@ export async function generateRegistry(root = process.cwd()): Promise<GenerateRe
   const requiredSiteTemplates = [
     'index',
     'about',
+    'not_found',
     'club_index',
     'club_about',
     ...TYPE_KEYS.flatMap((type) => [
@@ -116,7 +117,9 @@ export async function generateRegistry(root = process.cwd()): Promise<GenerateRe
 
   for (const club of clubs) {
     const templates = await listAstroFiles(path.join(root, 'src/clubs', club, 'templates'));
-    const sitePages = templates.filter((name) => name === 'index' || name === 'about');
+    const sitePages = templates.filter(
+      (name) => name === 'index' || name === 'about' || name === 'not_found',
+    );
     if (sitePages.length > 0) {
       throw new Error(
         `社团 ${club} 不能覆盖站点模板: ${sitePages.map((name) => `${name}.astro`).join(', ')}`,

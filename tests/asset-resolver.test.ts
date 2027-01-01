@@ -85,6 +85,15 @@ const assets: AssetIndex = {
       bytes: 100,
       image: { src: '/_astro/photo..png', width: 640, height: 360, format: 'png' } as any,
     },
+    {
+      key: 'entry:robotics/open-day/manifest.json',
+      filePath: 'src/clubs/robotics/content/assets/entries/open-day/manifest.json',
+      scope: 'entry',
+      club: 'robotics',
+      entryId: 'open-day',
+      logical: 'manifest.json',
+      bytes: 100,
+    },
   ],
   records: new Map(),
 };
@@ -177,6 +186,25 @@ describe('asset resolution', () => {
     expect(() =>
       resolveFileRef({ src: 'missing.pdf' }, entryScope, assets),
     ).toThrow(AssetResolutionError);
+  });
+
+  it('falls back to the image URL when an image is used as an attachment', () => {
+    // cover.png has image metadata but no attachment URL (images are excluded
+    // from the attachment URL glob); it must still be downloadable.
+    expect(resolveFileRef({ src: 'cover.png', label: '封面' }, entryScope, assets)).toEqual({
+      src: '/_astro/cover.webp',
+      label: '封面',
+    });
+  });
+
+  it('reports ASSET_FILE_URL when an attachment has neither URL nor image metadata', () => {
+    try {
+      resolveFileRef({ src: 'manifest.json' }, entryScope, assets);
+      throw new Error('expected resolution to fail');
+    } catch (error) {
+      expect(error).toBeInstanceOf(AssetResolutionError);
+      expect((error as AssetResolutionError).code).toBe('ASSET_FILE_URL');
+    }
   });
 
   it('accepts all-lowercase or all-uppercase image extensions but rejects mixed case', () => {

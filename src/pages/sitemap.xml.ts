@@ -20,7 +20,10 @@ export const GET: APIRoute = async ({ site }) => {
   const origin = site ?? new URL('https://example.com');
   // Sitemap routes come from the same SiteModel enumeration the pages use, so
   // they stay consistent with canonical links and never invent extra paths.
-  const paths = model.routes.map((route) => policy.href(...route.pathSegments));
+  // The 404 route is emitted as a page but never belongs in a sitemap.
+  const paths = model.routes
+    .filter((route) => route.kind !== 'not-found')
+    .map((route) => policy.href(...route.pathSegments));
 
   const urls = [...new Set(paths)]
     .map((path) => `  <url><loc>${escapeXml(new URL(path, origin).href)}</loc></url>`)
