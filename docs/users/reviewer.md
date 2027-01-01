@@ -1,6 +1,6 @@
 # 内容审查者指南
 
-> 内容审查者是本仓库新增的角色（见 [设计基线 §8 角色](../DESIGN.md#8-角色)）。你只对内容的事实、表述与配图给出「通过 / 需修改」的结论；技术合规与合并由维护者负责。GitHub 分支保护要求的 1 个批准只认有 write 权限者的 Approve：你有 write 权限时可以给出批准，否则由维护者批准。你不需要仓库 write 权限，也不需要有 GitHub 账号。
+> 内容审查者是本仓库新增的角色（见 [设计基线 §8 角色](../DESIGN.md#8-角色)）。你只对内容的事实、表述与配图给出「通过 / 需修改」的结论；技术合规与合并由维护者负责。`main` 当前要求 PR 与 CI、暂不要求必需批准；加入第二个维护者/审查者账号后恢复 1 个必需批准，只认有 write 权限者的 Approve。你不需要仓库 write 权限，也不需要有 GitHub 账号。
 > 文档索引：[docs/README.md](../README.md) · 内容写法：[内容作者指南](../CONTENT_GUIDE.md) · 资源规则：[资源指南](../ASSET_GUIDE.md)
 
 ## 你审什么、不审什么
@@ -35,9 +35,9 @@
 
 - 维护者或 PR 作者会在 [PR 模板](../../.github/pull_request_template.md) 的「内容审查者」一栏填写你的姓名和 GitHub 账号（如有）；无 GitHub 账号时说明并联系维护者代记结论。
 - 维护者会告诉你 PR 链接、需要审查的改动，以及可用的预览链接。你不需要仓库权限，也不需要先注册 GitHub。
-- 有 GitHub 账号：可以直接查看 PR 的 diff、评论；如果需要渲染效果，再使用 Cloudflare 预览。write 权限可选；没有 write 权限也可以查看和评论（私有仓库至少需要读取权限）。本仓库按公开仓库使用，内容审查者/PR 提交者用 GitHub 账号即可查看/评论。
-- 无 GitHub 账号：维护者把你的邮箱加入 Cloudflare Access 白名单后，你可以用邮箱一次性验证码（OTP）打开预览；也可以由维护者提供文件或截图供你审查。你的结论发给维护者，由维护者记录到 PR 模板。
-- 同仓库、非 Dependabot 的 PR 才有预览；fork 与 Dependabot PR 会被跳过预览。需要查看这类 PR 时，请维护者提供文件或本地预览结果。
+- 有 GitHub 账号：可以直接查看 PR 的 diff、评论；如果需要渲染效果，再使用 Cloudflare Preview。本仓库是公开仓库，有 GitHub 账号即可查看与评论；write 权限可选。
+- 无 GitHub 账号：当前 Cloudflare Access 只允许 Cloudflare 账号成员访问预览，邮箱 One-time PIN 白名单尚未配置；请让维护者提供文件或截图供你审查。你的结论发给维护者，由维护者记录到 PR 模板。
+- Cloudflare Workers Builds 会为仓库内的非 `main` 分支生成预览（包括 Dependabot 分支）；fork PR 不在本仓库分支上，不会获得本仓库的预览。需要查看这类 PR 时，请维护者提供文件或本地预览结果。
 
 ## 如何看内容
 
@@ -49,13 +49,13 @@
 
 ### 无 GitHub 账号或需要看渲染：用 Cloudflare 预览
 
-1. 从 PR 评论或维护者那里取得预览链接；workflow 会在 PR 上创建一条预览评论，并在新提交时更新同一条评论。
-2. 打开链接后，如果出现 Cloudflare Access 登录页，输入维护者加入白名单的邮箱，接收并填写 One-time PIN；维护者可以用自己的 Cloudflare 账号登录。
-3. 核对预览评论里的分支和提交是否对应你要审查的最新版本；新提交后预览链接会更新，必要时等 workflow 重新部署。
-4. 预览受 Cloudflare Access 保护；Cloudflare Pages 预览部署默认返回 `X-Robots-Tag: noindex`（平台默认，不是 workflow 或站点代码注入），它不是生产站点。Cloudflare Access 策略和邮箱白名单由维护者手工维护，workflow 不会修改 Access。
+1. 从 PR 评论或维护者那里取得 Preview 链接；Cloudflare GitHub App 会在 PR 上评论构建状态与 Preview URL，后续推送会更新同一个 Preview。
+2. 打开链接后，如果出现 Cloudflare Access 登录页，当前只允许当前 Cloudflare 账号成员登录；维护者可以用自己的 Cloudflare 账号查看。邮箱 One-time PIN 白名单尚未配置，无账号的审查者请让维护者提供文件或截图。
+3. 核对 PR 的最新提交与 Cloudflare 评论中的构建状态、Preview URL 是否对应你要审查的版本。
+4. 预览受 Cloudflare Access 保护；Cloudflare Workers Preview 默认返回 `X-Robots-Tag: noindex`（平台默认，不是仓库代码注入），它不是生产站点。Access 策略和邮箱白名单由维护者手工维护，仓库 workflow 不会修改 Access。
 5. 无法打开、未收到验证码或需要看 fork/Dependabot PR 时，联系维护者；无 GitHub 账号不构成审查障碍。
 
-> 仓库按公开仓库使用：PR、PR 评论（包括 workflow 自动贴的预览链接评论）对公众可见；预览内容本身由 Cloudflare Access 保护。不要把邮箱、Access 白名单、token 或敏感内容写进公开 PR 评论或描述；发现敏感信息时联系维护者处理。
+> 仓库按公开仓库使用：PR、PR 评论（包括 Cloudflare GitHub App 自动贴的 Preview 评论）对公众可见；预览内容本身由 Cloudflare Access 保护。不要把邮箱、Access 白名单、token 或敏感内容写进公开 PR 评论或描述；发现敏感信息时联系维护者处理。
 
 ## 审查清单
 
@@ -74,7 +74,7 @@
 - 结论使用 PR 模板的「内容审查结论（通过 / 需修改）」；审查者姓名与 GitHub 账号填写在「内容审查者」一栏。
 - 有 GitHub 账号：
   - 在 PR 评论或用 Review 文件评论指出具体文件/段落；「需修改」时列出必须修改项和可选建议，并说明依据（事实、来源、文风或风险）。
-  - 如果你有 write 权限，可以使用 Approve 或 Request changes；你的 Approve 可计入分支保护的 1 个必需批准。没有 write 权限时，结论只作为内容审查记录，由维护者记录到 PR 模板并给出 GitHub 必需批准。
+  - 如果你有 write 权限，可以使用 Approve 或 Request changes；当前分支保护暂不要求批准，加入第二个维护者/审查者账号后，你的 Approve 可计入 1 个必需批准。没有 write 权限时，结论只作为内容审查记录，由维护者记录到 PR 模板；启用必需批准后由维护者给出批准。
   - 有权限时可以直接更新 PR 模板中的审查者与结论；没有权限时由维护者或 PR 作者代记。
 - 无 GitHub 账号：
   - 把「通过 / 需修改」、依据和必须修改项发给维护者；维护者记录到 PR 模板并转达作者。
@@ -88,4 +88,4 @@
 ## 与其他角色的关系
 
 - 内容创作者：准备内容与素材，按 PR 模板填写改动；你与作者/维护者沟通修改。内容创作者不能合并 PR。
-- 仓库维护者：负责技术合规并执行合并；内容审查者没有 write 权限/账号或没有以 Approve 满足必需批准时，由维护者给出分支保护要求的必需批准。维护者还负责部署与 Access 白名单。详见 [仓库维护者指南](maintainer.md)。
+- 仓库维护者：负责技术合规并执行合并；当前分支保护暂不要求必需批准，恢复后内容审查者没有 write 权限/账号或没有以 Approve 满足批准时，由维护者给出批准。维护者还负责部署与 Access 白名单。详见 [仓库维护者指南](maintainer.md)。

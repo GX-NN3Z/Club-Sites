@@ -26,7 +26,7 @@ describe('pre-commit file size policy', () => {
     expect(message).toContain('提交被拒绝');
     expect(message).toContain('assets/huge.webm');
     expect(message).toContain('26.00 MiB');
-    expect(message).toContain('Cloudflare Pages');
+    expect(message).toContain('Cloudflare Workers');
     expect(message).toContain('GitHub Pages');
     expect(message).toContain('.gitallowed');
   });
