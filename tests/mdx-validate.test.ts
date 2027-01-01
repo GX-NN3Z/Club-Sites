@@ -96,6 +96,38 @@ describe('validateMdx', () => {
     expect(result.diagnostics).toEqual([]);
   });
 
+  it('rejects h1 and skipped heading levels in body content', () => {
+    const h1 = validateMdx('# 一级标题\n', { filePath: 'h1.mdx' });
+    expect(h1.diagnostics.map((item) => item.code)).toEqual(['MDX_H1']);
+
+    const firstSkip = validateMdx('### 从三级开始\n', { filePath: 'first-skip.mdx' });
+    expect(firstSkip.diagnostics.map((item) => item.code)).toEqual(['MDX_HEADING_SKIP']);
+
+    const jump = validateMdx('## 二级\n\n#### 四级\n', { filePath: 'jump.mdx' });
+    expect(jump.diagnostics.map((item) => item.code)).toEqual(['MDX_HEADING_SKIP']);
+  });
+
+  it('accepts body headings that start at h2 and step one level at a time', () => {
+    const result = validateMdx('## 二级\n\n### 三级\n\n#### 四级\n\n## 回到二级\n', {
+      filePath: 'headings.mdx',
+    });
+    expect(result.diagnostics).toEqual([]);
+  });
+
+  it('requires <Hero> in MDX to use headingLevel={2}', () => {
+    const missing = validateMdx('<Hero title="标题" />', { filePath: 'hero-missing.mdx' });
+    expect(missing.diagnostics.map((item) => item.code)).toEqual(['MDX_HERO_HEADING']);
+
+    const h1 = validateMdx('<Hero title="标题" headingLevel={1} />', { filePath: 'hero-h1.mdx' });
+    expect(h1.diagnostics.map((item) => item.code)).toEqual(['MDX_HERO_HEADING']);
+
+    const h2 = validateMdx('<Hero title="标题" subtitle="副标题" headingLevel={2} />', {
+      filePath: 'hero-h2.mdx',
+    });
+    expect(h2.diagnostics).toEqual([]);
+    expect(h2.components).toEqual(['Hero']);
+  });
+
   it('rejects non-literal props', () => {
     const result = validateMdx('<Badge text={someValue} variant="accent" />', {
       filePath: 'non-literal.mdx',

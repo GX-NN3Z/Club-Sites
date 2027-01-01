@@ -67,6 +67,21 @@ describe('base path build', () => {
     expect(club).toContain('href="/sub/robotics"');
     expect(club).toContain('<link rel="canonical" href="https://example.com/sub/robotics">');
 
+    const roboticsAbout = await readFile(
+      join(tempRoot, 'dist/robotics/about/index.html'),
+      'utf8',
+    );
+    expect(roboticsAbout).toContain('href="/sub/robotics/activity/open-day"');
+    expect(roboticsAbout).toContain('我们做什么');
+    const photographyAbout = await readFile(
+      join(tempRoot, 'dist/photography/about/index.html'),
+      'utf8',
+    );
+    expect(photographyAbout).toContain('我们拍什么');
+    expect(photographyAbout).toContain('我们带着相机走进校园和城市');
+    expect(photographyAbout).not.toContain('href="/sub/photography/gallery/photo-gallery"');
+    expect(photographyAbout).not.toMatch(/\/_astro\/default-cover/);
+
     const sitemap = await readFile(join(tempRoot, 'dist/sitemap.xml'), 'utf8');
     expect(sitemap).toContain('https://example.com/sub/robotics');
     const robots = await readFile(join(tempRoot, 'dist/robots.txt'), 'utf8');

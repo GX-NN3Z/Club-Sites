@@ -38,6 +38,10 @@ import {
   sitePageSchema,
   type SitePage,
 } from '../schemas/site-pages';
+import {
+  clubPageSchema,
+  type ClubPage,
+} from '../schemas/club-pages';
 import { componentNames } from '../schemas/component-props';
 import {
   assertSlug,
@@ -103,6 +107,17 @@ export type SitePageRecord = {
   contentEntry?: unknown;
 };
 
+export type ClubPageRecord = {
+  page: 'about';
+  club: string;
+  filePath: string;
+  data: ClubPage;
+  mdxImages: ImageRef[];
+  mdxLinks: LinkTarget[];
+  example?: boolean;
+  contentEntry?: unknown;
+};
+
 export type RouteSpec =
   | { kind: 'site'; page: 'index' | 'about'; template: 'index' | 'about'; pathSegments: string[] }
   | { kind: 'not-found'; template: 'not_found'; pathSegments: string[] }
@@ -137,6 +152,7 @@ export type SiteModel = {
   clubs: ClubRecord[];
   entries: EntryRecord[];
   pages: SitePageRecord[];
+  clubPages: ClubPageRecord[];
   assets: AssetIndex;
   routes: RouteSpec[];
   templateFiles: RawSiteInput['templateFiles'];
@@ -151,6 +167,8 @@ export type SiteAnalysis = {
 const ENTRY_PATH =
   /^src\/clubs\/([^/]+)\/content\/entries\/([^/]+)\/([^/]+)\.(md|mdx|ya?ml)$/;
 export const SITE_PAGE_PATH = /^src\/site\/content\/pages\/(index|about)\.(md|mdx)$/;
+export const CLUB_PAGE_PATH =
+  /^src\/clubs\/([^/]+)\/content\/pages\/about\.(md|mdx)$/;
 const FALLBACK_SITE: SiteMeta = {
   name: 'Site',
   description: 'Site',
@@ -532,6 +550,100 @@ function analyzeSitePage(
   };
 }
 
+function analyzeClubPage(
+  raw: RawContent,
+  root: string,
+  diagnostics: Diagnostic[],
+): ClubPageRecord | undefined {
+  const file = relPath(root, raw.filePath);
+  const analysisFile = raw.analysisFilePath ?? canonicalContentPath(file);
+  const clubFromPath = CLUB_PAGE_PATH.exec(analysisFile)?.[1];
+
+  if (!clubFromPath) {
+    addError(
+      diagnostics,
+      'CLUB_PAGE_PATH',
+      '社团页必须位于 src/clubs/{club}/content/pages/about.(md|mdx)',
+      { file },
+    );
+    return undefined;
+  }
+
+  if (raw.data.kind !== undefined && raw.data.kind !== 'club-page') {
+    addError(
+      diagnostics,
+      'CLUB_PAGE_KIND',
+      '社团页 frontmatter 的 kind 必须是 club-page；由路径决定',
+      { file, field: 'kind' },
+    );
+    return undefined;
+  }
+  if (raw.data.page !== undefined && raw.data.page !== 'about') {
+    addError(
+      diagnostics,
+      'CLUB_PAGE_PAGE',
+      `社团页 page "${String(raw.data.page)}" 与路径 "about" 不一致`,
+      { file, field: 'page' },
+    );
+    return undefined;
+  }
+  if (raw.data.club !== undefined && raw.data.club !== clubFromPath) {
+    addError(
+      diagnostics,
+      'CLUB_PAGE_IDENTITY',
+      `社团页 club "${String(raw.data.club)}" 与路径社团 "${clubFromPath}" 不一致`,
+      { file, field: 'club' },
+    );
+    return undefined;
+  }
+  if (raw.data.type !== undefined) {
+    addError(
+      diagnostics,
+      'CLUB_PAGE_FORBIDDEN_FIELD',
+      '社团页 frontmatter 不能写 type；社团页只属于 about。',
+      { file, field: 'type' },
+    );
+    return undefined;
+  }
+
+  const parsed = clubPageSchema.safeParse({
+    ...raw.data,
+    kind: 'club-page',
+    page: 'about',
+    club: clubFromPath,
+  });
+  if (!parsed.success) {
+    addZodIssues(diagnostics, parsed.error, file);
+    return undefined;
+  }
+
+  if (parsed.data.slug !== undefined) {
+    try {
+      assertSlug(parsed.data.slug, { label: '社团页 slug' });
+    } catch (error) {
+      addError(diagnostics, 'SLUG', (error as Error).message, { file, field: 'slug' });
+      return undefined;
+    }
+  }
+
+  const mdx = validateMdx(raw.body ?? '', {
+    filePath: file,
+    mdx: file.endsWith('.mdx'),
+  });
+  diagnostics.push(...mdx.diagnostics);
+
+  return {
+    page: 'about',
+    club: clubFromPath,
+    filePath: file,
+    data: parsed.data,
+    mdxImages: mdx.images,
+    mdxLinks: mdx.links,
+    example: raw.example,
+    contentEntry: raw.contentEntry,
+  };
+}
+
 function buildRoutes(
   clubs: ClubRecord[],
   entries: EntryRecord[],
@@ -609,6 +721,7 @@ export function validateSite(model: SiteModel): Diagnostic[] {
     clubs,
     entries,
     pages,
+    clubPages,
     assets: assetIndex,
     templateFiles,
     componentFiles,
@@ -1017,6 +1130,32 @@ export function validateSite(model: SiteModel): Diagnostic[] {
     }
   }
 
+  // Optional rich-text club about pages. They use the club shared asset scope
+  // and count as a content owner like site pages; examples never count.
+  for (const page of clubPages) {
+    const file = page.filePath;
+    const scope = { scope: 'club' as const, club: page.club };
+    const owner = `${page.example ? 'example|' : ''}page:club:${page.club}/about`;
+    const refs: { ref: ImageRef; field: string }[] = [];
+    collectImageRefs(page.data, '', refs);
+    for (const item of refs) {
+      checkImage(item.ref, scope, owner, file, item.field, true);
+    }
+    for (const ref of page.mdxImages) {
+      checkImage(ref, scope, owner, file, 'body', true);
+    }
+    for (const link of page.mdxLinks) {
+      try {
+        resolveLinkTarget(ownerModel, pathPolicy, link, page.club);
+      } catch (error) {
+        addError(diagnostics, 'LINK_TARGET', (error as Error).message, {
+          file,
+          field: 'body',
+        });
+      }
+    }
+  }
+
   // Meta-owned assets (structural and member avatars). These are validated but
   // not counted toward the content-sharing rule.
   if (site.seo?.ogImage) {
@@ -1317,11 +1456,13 @@ export function analyzeSite(input: RawSiteInput): SiteAnalysis {
 
   const entries: EntryRecord[] = [];
   const pages: SitePageRecord[] = [];
+  const clubPages: ClubPageRecord[] = [];
 
   for (const raw of input.contents) {
     const file = relPath(input.root, raw.filePath);
     const analysisFile = raw.analysisFilePath ?? canonicalContentPath(file);
     const isSitePage = SITE_PAGE_PATH.test(analysisFile);
+    const isClubPage = CLUB_PAGE_PATH.test(analysisFile);
     const isEntry = ENTRY_PATH.test(analysisFile);
 
     if (isSitePage) {
@@ -1330,8 +1471,19 @@ export function analyzeSite(input: RawSiteInput): SiteAnalysis {
       continue;
     }
 
+    if (isClubPage) {
+      const page = analyzeClubPage(raw, input.root, diagnostics);
+      if (page) clubPages.push(page);
+      continue;
+    }
+
     if (!isEntry) {
-      addError(diagnostics, 'CONTENT_UNKNOWN', '无法判断内容文件是条目还是站点页', { file });
+      addError(
+        diagnostics,
+        'CONTENT_UNKNOWN',
+        '无法判断内容文件是条目、站点页还是社团页；条目位于 clubs/{club}/content/entries/{type}/，站点页位于 src/site/content/pages/，社团页位于 clubs/{club}/content/pages/about.(md|mdx)',
+        { file },
+      );
       continue;
     }
 
@@ -1354,6 +1506,7 @@ export function analyzeSite(input: RawSiteInput): SiteAnalysis {
     clubs,
     entries,
     pages,
+    clubPages,
     assets: assetIndex,
     routes,
     templateFiles: input.templateFiles,

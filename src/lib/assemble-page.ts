@@ -327,22 +327,55 @@ export async function assemblePage(
     if (!club) throw new Error(`社团 "${route.club}" 不存在`);
     const clubView = createClubView(club, linkResolver);
     const bound = bind({ club: club.slug });
-    const theme = resolveTheme(model.site, club.meta);
+    if (route.page === 'index') {
+      const theme = resolveTheme(model.site, club.meta);
+      const seo = resolveSeo({
+        site: model.site,
+        club: club.meta,
+        fallbackTitle: club.meta.name,
+        resolveOgImage: (ref, layer) => resolveSeoImage(model, ref, layer, { club }),
+      });
+      return {
+        ...baseServices(bound),
+        theme,
+        seo,
+        club: clubView,
+        kind: 'club',
+        page: 'index',
+        data: buildClubIndexData(model, club),
+      };
+    }
+    const aboutPage = model.clubPages.find(
+      (page) => page.club === club.slug && !page.example,
+    );
+    // Optional rich-text about page contributes its own meta; without one the
+    // page falls back to the club intro and the `关于 {club}` title.
+    const pageMeta: PageMetaInput = {
+      title: aboutPage?.data.title,
+      summary: aboutPage?.data.summary || club.meta.intro,
+      theme: aboutPage?.data.theme,
+      seo: aboutPage?.data.seo,
+    };
+    const theme = resolveTheme(model.site, club.meta, pageMeta);
     const seo = resolveSeo({
       site: model.site,
       club: club.meta,
-      // The club about page is the intro page, so its summary/description is
-      // the club intro instead of the club's site-wide SEO description.
-      page: route.page === 'about' ? { summary: club.meta.intro } : undefined,
-      fallbackTitle: route.page === 'about' ? `关于 ${club.meta.name}` : club.meta.name,
+      page: pageMeta,
+      fallbackTitle: `关于 ${club.meta.name}`,
       resolveOgImage: (ref, layer) => resolveSeoImage(model, ref, layer, { club }),
     });
-    const services = { ...baseServices(bound), theme, seo, club: clubView };
-    if (route.page === 'index') {
-      return { ...services, kind: 'club', page: 'index', data: buildClubIndexData(model, club) };
-    }
+    const content = await rendered(aboutPage?.contentEntry);
     const data: ClubAboutData = { members: club.meta.members, links: club.meta.links };
-    return { ...services, kind: 'club', page: 'about', data };
+    return {
+      ...baseServices(bound),
+      theme,
+      seo,
+      club: clubView,
+      kind: 'club',
+      page: 'about',
+      data,
+      content,
+    };
   }
 
   if (route.kind === 'type-list') {

@@ -145,6 +145,7 @@ export function validateMdx(
   const images: ImageRef[] = [];
   const links: LinkTarget[] = [];
   const components: ComponentName[] = [];
+  let previousHeadingDepth: number | undefined;
 
   let tree: unknown;
   try {
@@ -188,6 +189,33 @@ export function validateMdx(
       case 'imageReference':
         add('MDX_IMAGE', '正文禁止裸 Markdown 图片；请使用 <Image> 或 <Gallery>。', node);
         break;
+      case 'heading': {
+        const depth = Number(node.depth);
+        if (depth === 1) {
+          add(
+            'MDX_H1',
+            '正文不能使用一级标题（#）；页面模板已提供唯一 h1，请从 ## 开始。',
+            node,
+          );
+        }
+        if (previousHeadingDepth === undefined) {
+          if (depth > 2) {
+            add(
+              'MDX_HEADING_SKIP',
+              `正文第一个标题不能是 h${depth}；请从 ## 开始。`,
+              node,
+            );
+          }
+        } else if (depth > previousHeadingDepth + 1) {
+          add(
+            'MDX_HEADING_SKIP',
+            `正文标题层级不能跳级：h${previousHeadingDepth} 后不能直接出现 h${depth}。`,
+            node,
+          );
+        }
+        previousHeadingDepth = depth;
+        break;
+      }
       case 'link': {
         const url = String(node.url ?? '');
         if (!EXTERNAL_LINK.test(url)) {
@@ -264,6 +292,15 @@ export function validateMdx(
               node,
             );
           }
+          break;
+        }
+
+        if (name === 'Hero' && props.headingLevel !== 2) {
+          add(
+            'MDX_HERO_HEADING',
+            '正文中的 <Hero> 必须显式设置 headingLevel={2}，页面唯一 h1 由模板提供。',
+            node,
+          );
           break;
         }
 

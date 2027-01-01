@@ -5,7 +5,7 @@ import type { ImageMetadata } from 'astro';
 import type { AssetRecord } from '../schemas/assets';
 
 export type RawContent = {
-  kind: 'entry' | 'site-page';
+  kind: 'entry' | 'site-page' | 'club-page';
   data: Record<string, unknown>;
   filePath: string;
   body?: string;
@@ -209,6 +209,10 @@ export function canonicalContentPath(filePath: string): string {
     .replace(
       /^(src\/clubs\/[^/]+\/content\/)_examples\/entries\//,
       '$1entries/',
+    )
+    .replace(
+      /^(src\/clubs\/[^/]+\/content\/)_examples\/pages\//,
+      '$1pages/',
     )
     .replace(/^(src\/site\/content\/)_examples\/pages\//, '$1pages/');
 }

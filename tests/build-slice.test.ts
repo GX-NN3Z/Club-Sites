@@ -216,6 +216,7 @@ describe('vertical slice build', () => {
     expect(data).toContain('"club":"robotics"');
     expect(data).toContain('"type":"activity"');
     expect(data).toContain('"kind":"site-page"');
+    expect(data).toContain('"kind":"club-page"');
     expect(data).toContain('"page":"index"');
     expect(data).not.toContain('_examples');
     expect(data).not.toContain('_archive');
@@ -292,6 +293,37 @@ describe('vertical slice build', () => {
     const clubAbout = await readPage('robotics/about/index.html');
     expect(clubAbout).toContain('关于 机器人社');
     expect(clubAbout).not.toContain('活动 about 条目');
+  });
+
+  it('renders club about content for rich MDX and plain Markdown pages', async () => {
+    const robotics = await readPage('robotics/about/index.html');
+    expect(robotics).toContain('<h2>关于 机器人社</h2>');
+    expect(robotics).toMatch(/<h2[^>]*>我们做什么<\/h2>/);
+    expect(robotics).toContain('我们每周聚在一起搭机器人');
+    expect(robotics).toMatch(/class="[^"]*\bbadge-robotics\b[^"]*"/);
+    expect(robotics).toMatch(/\/_astro\/default-cover[^"\s]*\.webp/);
+    expect(robotics).toContain('href="/robotics/activity/open-day"');
+    expect(robotics).toContain('成员');
+    expect(robotics).toContain('爱丽丝');
+    expect(robotics).toContain('关联链接');
+    expect(robotics).toContain('https://example.com/robotics');
+    expect(robotics).not.toContain('示例正文');
+    expect(robotics).not.toContain('示例社团 about');
+
+    const photography = await readPage('photography/about/index.html');
+    expect(photography).toContain('<h2>关于 摄影社</h2>');
+    expect(photography).toMatch(/<h2[^>]*>我们拍什么<\/h2>/);
+    expect(photography).toContain('我们带着相机走进校园和城市');
+    expect(photography).not.toMatch(/class="[^"]*\bbadge-robotics\b[^"]*"/);
+    expect(photography).not.toMatch(/class="[^"]*\bbadge\b[^"]*"/);
+    expect(photography).not.toMatch(/\/_astro\/default-cover/);
+    expect(photography).not.toContain('href="/photography/gallery/photo-gallery"');
+    expect(photography).toContain('卡罗尔');
+    expect(photography).toContain('作品集');
+    expect(photography).not.toContain('示例正文');
+
+    const files = await htmlFiles(join(tempRoot, 'dist'));
+    expect(files.some((file) => file.includes('example'))).toBe(false);
   });
 
   it('builds the workshop type with shared event rendering', async () => {
@@ -438,7 +470,11 @@ describe('vertical slice build', () => {
     );
     const roboticsAbout = await readPage('robotics/about/index.html');
     expect(roboticsAbout).toContain(
-      '<meta name="description" content="我们一起做机器人、写代码，也把作品带进社区。">',
+      '<meta name="description" content="机器人社的社团介绍：我们一起做机器人、写代码，也把作品带进社区。">',
+    );
+    const photographyAbout = await readPage('photography/about/index.html');
+    expect(photographyAbout).toContain(
+      '<meta name="description" content="摄影社的社团介绍：用镜头记录校园与城市，也分享每一次按下快门的原因。">',
     );
   });
 
@@ -447,7 +483,10 @@ describe('vertical slice build', () => {
       '<title>机器人社 · 社团展示站</title>',
     );
     expect(await readPage('robotics/about/index.html')).toContain(
-      '<title>关于 机器人社 · 社团展示站</title>',
+      '<title>关于机器人社 · 社团展示站</title>',
+    );
+    expect(await readPage('photography/about/index.html')).toContain(
+      '<title>关于摄影社 · 社团展示站</title>',
     );
     expect(await readPage('robotics/activity/index.html')).toContain(
       '<title>机器人社活动 · 社团展示站</title>',
@@ -575,9 +614,15 @@ describe('vertical slice build', () => {
       'src/site/content/_examples/pages/index.mdx',
       'src/clubs/robotics/content/_archive/old.mdx',
       'src/site/content/assets/shared/site-cover.png',
+      'src/clubs/robotics/content/pages/about.mdx',
+      'src/clubs/photography/content/pages/about.md',
+      'src/clubs/robotics/content/_examples/pages/about.mdx',
     ]) {
       expect(existsSync(join(repoRoot, relative)), relative).toBe(true);
     }
+    expect(
+      existsSync(join(repoRoot, 'src/clubs/photography/content/pages/about.mdx')),
+    ).toBe(false);
 
     const example = await readFile(
       join(repoRoot, 'src/site/content/_examples/pages/index.mdx'),
@@ -594,5 +639,21 @@ describe('vertical slice build', () => {
       join(repoRoot, 'src/site/content/assets/shared/site-cover.png'),
     );
     expect(cover.length).toBeGreaterThan(0);
+    const exampleAbout = await readFile(
+      join(repoRoot, 'src/clubs/robotics/content/_examples/pages/about.mdx'),
+      'utf8',
+    );
+    expect(exampleAbout).toContain('title: 示例社团 about');
+    expect(exampleAbout).toContain('src="club:default-cover.png"');
+    expect(exampleAbout).not.toContain('src="default-cover.png"');
+    const photographyAbout = await readFile(
+      join(repoRoot, 'src/clubs/photography/content/pages/about.md'),
+      'utf8',
+    );
+    expect(photographyAbout).toContain('关于摄影社');
+    expect(photographyAbout).toContain('## 我们拍什么');
+    expect(photographyAbout).not.toContain('<Badge');
+    expect(photographyAbout).not.toContain('<Image');
+    expect(photographyAbout).not.toContain('<Link');
   });
 });

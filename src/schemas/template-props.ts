@@ -134,6 +134,7 @@ export type PageContext =
       club: ClubView;
       page: 'about';
       data: ClubAboutData;
+      content?: MdxContent;
     })
   | (PageServices & {
       kind: 'type-list';

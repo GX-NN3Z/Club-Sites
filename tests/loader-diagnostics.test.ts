@@ -87,6 +87,15 @@ async function addFrontmatterLine(
   await writeFile(file, text.replace(/^---\n/, `---\n${line}\n`), 'utf8');
 }
 
+/** Replace any existing club about file with the requested fixture content. */
+async function writeClubAbout(root: string, content: string): Promise<void> {
+  const clubPages = join(root, 'src/clubs/robotics/content/pages');
+  await mkdir(clubPages, { recursive: true });
+  await rm(join(clubPages, 'about.md'), { force: true });
+  await rm(join(clubPages, 'about.mdx'), { force: true });
+  await writeFile(join(clubPages, 'about.mdx'), content, 'utf8');
+}
+
 afterAll(async () => {
   for (const root of tempRoots) {
     await rm(root, { recursive: true, force: true });
@@ -186,5 +195,92 @@ summary: 仅校验，不生成路由
     expect(output).toContain('重复的内容 id');
     expect(output).toContain('index.md');
     expect(output).toContain('index.mdx');
+  }, 120_000);
+
+  it('reports a club about page whose club disagrees with its path', async () => {
+    const { status, output } = await runLoader(async (root) => {
+      await writeClubAbout(
+        root,
+        `---
+title: 机器人社的故事
+summary: 社团介绍
+club: photography
+---
+社团正文
+`,
+      );
+    });
+    expect(status).not.toBe(0);
+    expect(output).toContain('CLUB_PAGE_IDENTITY');
+    expect(output).toContain('src/clubs/robotics/content/pages/about.mdx');
+    expect(output).toContain('[club]');
+  }, 120_000);
+
+  it('reports a missing title on an optional club about page as SCHEMA', async () => {
+    const { status, output } = await runLoader(async (root) => {
+      await writeClubAbout(
+        root,
+        `---
+summary: 缺少 title 的社团 about
+---
+社团正文
+`,
+      );
+    });
+    expect(status).not.toBe(0);
+    expect(output).toContain('SCHEMA');
+    expect(output).toContain('src/clubs/robotics/content/pages/about.mdx');
+    expect(output).toContain('[title]');
+  }, 120_000);
+
+  it('passes non-about club pages through to CONTENT_UNKNOWN', async () => {
+    const { status, output } = await runLoader(async (root) => {
+      const clubPages = join(root, 'src/clubs/robotics/content/pages');
+      await mkdir(clubPages, { recursive: true });
+      await writeFile(
+        join(clubPages, 'other.mdx'),
+        `---
+title: 其他社团页
+---
+社团正文
+`,
+        'utf8',
+      );
+      const examplePages = join(root, 'src/clubs/robotics/content/_examples/pages');
+      await mkdir(examplePages, { recursive: true });
+      await writeFile(
+        join(examplePages, 'other.mdx'),
+        `---
+title: 示例其他社团页
+---
+示例正文
+`,
+        'utf8',
+      );
+    });
+    expect(status).not.toBe(0);
+    expect(output).toContain('CONTENT_UNKNOWN');
+    expect(output).toContain('src/clubs/robotics/content/pages/other.mdx');
+    expect(output).toContain(
+      'src/clubs/robotics/content/_examples/pages/other.mdx',
+    );
+  }, 120_000);
+
+  it('reports a forbidden type field on a club about page', async () => {
+    const { status, output } = await runLoader(async (root) => {
+      await writeClubAbout(
+        root,
+        `---
+title: 机器人社的故事
+type: activity
+---
+社团正文
+`,
+      );
+    });
+    expect(status).not.toBe(0);
+    expect(output).toContain('CLUB_PAGE_FORBIDDEN_FIELD');
+    expect(output).toContain('src/clubs/robotics/content/pages/about.mdx');
+    expect(output).toContain('[type]');
   }, 120_000);
 });

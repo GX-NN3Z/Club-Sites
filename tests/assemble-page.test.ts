@@ -460,4 +460,99 @@ describe('assemblePage', () => {
     const model = analyzeSite(makeSiteInput()).model;
     await expect(assemblePage(model, aboutRoute, deps())).rejects.toThrow('about');
   });
+
+  it('assembles the club about page without a rich-text file from club meta', async () => {
+    const context = await assemblePage(makeModel(), clubAboutRoute, deps());
+    if (context.kind !== 'club' || context.page !== 'about') {
+      throw new Error('wrong context');
+    }
+    expect(context.club.slug).toBe('robotics');
+    expect(context.seo.title).toBe('关于 机器人社 · 社团展示站');
+    expect(context.seo.description).toBe('简介');
+    expect(context.theme.primary).toBe('#222222');
+    expect(context.content).toBeUndefined();
+    expect(context.data.members).toEqual([]);
+    expect(context.data.links).toEqual([]);
+  });
+
+  it('assembles a rich-text club about page with page meta overrides and content', async () => {
+    const input = makeSiteInput();
+    (input.siteMetaRaw as Record<string, unknown>).theme = { primary: '#111111' };
+    (input.clubMetaRaw.robotics as Record<string, unknown>).theme = { primary: '#222222' };
+    (input.clubMetaRaw.robotics as Record<string, unknown>).members = [
+      { id: 'alice', name: '爱丽丝' },
+    ];
+    (input.clubMetaRaw.robotics as Record<string, unknown>).links = [
+      { label: '官网', href: 'https://example.com/robotics' },
+    ];
+    input.contents.push({
+      kind: 'club-page',
+      filePath: 'src/clubs/robotics/content/pages/about.mdx',
+      data: {
+        kind: 'club-page',
+        page: 'about',
+        club: 'robotics',
+        title: '机器人社的故事',
+        summary: '富文本社团介绍',
+        theme: { primary: '#444444' },
+        seo: {
+          title: '关于机器人社',
+          description: '社团 SEO 描述',
+          noindex: true,
+        },
+      },
+      body: '# 关于',
+      contentEntry: {},
+    });
+    const model = analyzeSite(input).model;
+
+    const aboutContext = await assemblePage(model, clubAboutRoute, deps());
+    if (aboutContext.kind !== 'club' || aboutContext.page !== 'about') {
+      throw new Error('wrong context');
+    }
+    expect(aboutContext.club.slug).toBe('robotics');
+    expect(aboutContext.seo.title).toBe('关于机器人社 · 社团展示站');
+    expect(aboutContext.seo.description).toBe('社团 SEO 描述');
+    expect(aboutContext.seo.noindex).toBe(true);
+    expect(aboutContext.theme.primary).toBe('#444444');
+    expect(aboutContext.content).toBeTruthy();
+    expect(aboutContext.data.members.map((member) => member.id)).toEqual(['alice']);
+    expect(aboutContext.data.links).toEqual([
+      { label: '官网', href: 'https://example.com/robotics' },
+    ]);
+
+    // The club index ignores the about page meta.
+    const indexContext = await assemblePage(model, clubIndex, deps());
+    if (indexContext.kind !== 'club' || indexContext.page !== 'index') {
+      throw new Error('wrong context');
+    }
+    expect(indexContext.seo.title).toBe('机器人社 · 社团展示站');
+    expect(indexContext.seo.description).toBe('简介');
+    expect(indexContext.theme.primary).toBe('#222222');
+  });
+
+  it('falls back to the club intro when the club about summary is empty', async () => {
+    const input = makeSiteInput();
+    input.contents.push({
+      kind: 'club-page',
+      filePath: 'src/clubs/robotics/content/pages/about.mdx',
+      data: {
+        kind: 'club-page',
+        page: 'about',
+        club: 'robotics',
+        title: '富文本社团介绍',
+        summary: '',
+      },
+      body: '',
+      contentEntry: {},
+    });
+    const model = analyzeSite(input).model;
+    const context = await assemblePage(model, clubAboutRoute, deps());
+    if (context.kind !== 'club' || context.page !== 'about') {
+      throw new Error('wrong context');
+    }
+    expect(context.seo.title).toBe('富文本社团介绍 · 社团展示站');
+    expect(context.seo.description).toBe('简介');
+    expect(context.content).toBeTruthy();
+  });
 });

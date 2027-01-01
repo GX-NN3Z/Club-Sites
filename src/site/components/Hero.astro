@@ -3,12 +3,12 @@ import Image from './Image.astro';
 import type { ResolvedHeroProps } from '../../schemas/component-props';
 
 type Props = ResolvedHeroProps;
-const { title, subtitle, cover, actions = [] } = Astro.props;
+const { title, subtitle, cover, actions = [], headingLevel = 1 } = Astro.props;
 ---
 <section class="hero">
   {cover && <Image image={cover} />}
   <div class="hero-copy">
-    <h1>{title}</h1>
+    {headingLevel === 2 ? <h2>{title}</h2> : <h1>{title}</h1>}
     {subtitle && <p>{subtitle}</p>}
     {actions.length > 0 && (
       <nav class="hero-actions" aria-label="页面动作">

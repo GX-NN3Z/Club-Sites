@@ -11,6 +11,7 @@ export const componentContentSchemas = {
     title: z.string().min(1),
     subtitle: z.string().optional(),
     cover: imageRefSchema.optional(),
+    headingLevel: z.union([z.literal(1), z.literal(2)]).optional(),
     actions: z
       .array(
         z.strictObject({

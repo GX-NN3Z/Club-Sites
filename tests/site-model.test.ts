@@ -2,7 +2,42 @@ import { describe, expect, it } from 'vitest';
 import { analyzeSite, validateSite } from '../src/lib/site-model';
 import { createLinkResolver } from '../src/lib/link-resolver';
 import { createPathPolicy } from '../src/lib/path-policy';
+import type { RawContent } from '../src/lib/site-files';
 import { makeSiteInput, REQUIRED_TEMPLATES } from './helpers/site-input';
+
+function clubAboutContent(
+  data: Record<string, unknown> = {},
+  options: {
+    filePath?: string;
+    analysisFilePath?: string;
+    body?: string;
+    example?: boolean;
+    contentEntry?: unknown;
+  } = {},
+): RawContent {
+  const {
+    filePath = 'src/clubs/robotics/content/pages/about.mdx',
+    analysisFilePath,
+    body = '',
+    example,
+    contentEntry,
+  } = options;
+  return {
+    kind: 'club-page',
+    filePath,
+    data: {
+      kind: 'club-page',
+      page: 'about',
+      club: 'robotics',
+      title: '机器人社介绍',
+      ...data,
+    },
+    body,
+    ...(analysisFilePath !== undefined ? { analysisFilePath } : {}),
+    ...(example ? { example: true } : {}),
+    ...(contentEntry !== undefined ? { contentEntry } : {}),
+  };
+}
 
 describe('site model preflight', () => {
   it('passes a minimal valid site', () => {
@@ -974,5 +1009,338 @@ describe('site model preflight', () => {
       .map((item) => item.code);
     expect(fallBackCodes).not.toContain('TIME_FORMAT');
     expect(fallBackCodes).not.toContain('TIME_RANGE');
+  });
+
+  it('treats a rich-text club about page as optional and includes it in the model', () => {
+    const minimal = analyzeSite(makeSiteInput());
+    expect(minimal.model.clubPages).toEqual([]);
+    expect(minimal.diagnostics.filter((item) => item.severity === 'error')).toEqual([]);
+
+    const input = makeSiteInput();
+    input.contents.push(
+      clubAboutContent(
+        { summary: '社团介绍摘要', tags: ['介绍'], order: 1 },
+        { contentEntry: { marker: 'club-about' } },
+      ),
+    );
+    const { model, diagnostics } = analyzeSite(input);
+    expect(diagnostics.filter((item) => item.severity === 'error')).toEqual([]);
+    expect(model.clubPages).toHaveLength(1);
+    const page = model.clubPages[0];
+    expect(page.page).toBe('about');
+    expect(page.club).toBe('robotics');
+    expect(page.filePath).toBe('src/clubs/robotics/content/pages/about.mdx');
+    expect(page.data.title).toBe('机器人社介绍');
+    expect(page.data.summary).toBe('社团介绍摘要');
+    expect(page.contentEntry).toEqual({ marker: 'club-about' });
+    // A club page never adds a second club about route.
+    expect(
+      model.routes.filter((route) => route.kind === 'club' && route.page === 'about'),
+    ).toHaveLength(1);
+  });
+
+  it('reports club page kind/page/club conflicts and forbids type', () => {
+    const wrongKind = makeSiteInput();
+    wrongKind.contents.push(clubAboutContent({ kind: 'site-page' }));
+    const kindError = analyzeSite(wrongKind).diagnostics.find(
+      (item) => item.code === 'CLUB_PAGE_KIND',
+    );
+    expect(kindError?.file).toBe('src/clubs/robotics/content/pages/about.mdx');
+    expect(kindError?.field).toBe('kind');
+
+    const wrongPage = makeSiteInput();
+    wrongPage.contents.push(clubAboutContent({ page: 'index' }));
+    const pageError = analyzeSite(wrongPage).diagnostics.find(
+      (item) => item.code === 'CLUB_PAGE_PAGE',
+    );
+    expect(pageError?.field).toBe('page');
+
+    const wrongClub = makeSiteInput();
+    wrongClub.contents.push(clubAboutContent({ club: 'photography' }));
+    const clubError = analyzeSite(wrongClub).diagnostics.find(
+      (item) => item.code === 'CLUB_PAGE_IDENTITY',
+    );
+    expect(clubError?.file).toBe('src/clubs/robotics/content/pages/about.mdx');
+    expect(clubError?.field).toBe('club');
+
+    const forbiddenType = makeSiteInput();
+    forbiddenType.contents.push(clubAboutContent({ type: 'activity' }));
+    const typeError = analyzeSite(forbiddenType).diagnostics.find(
+      (item) => item.code === 'CLUB_PAGE_FORBIDDEN_FIELD',
+    );
+    expect(typeError?.field).toBe('type');
+  });
+
+  it('reports club page schema and slug errors', () => {
+    const missingTitle = makeSiteInput();
+    missingTitle.contents.push(clubAboutContent({ title: undefined }));
+    const titleError = analyzeSite(missingTitle).diagnostics.find(
+      (item) =>
+        item.code === 'SCHEMA' &&
+        item.file === 'src/clubs/robotics/content/pages/about.mdx',
+    );
+    expect(titleError?.field).toBe('title');
+
+    for (const slug of ['', '   ', 'bad/slug']) {
+      const input = makeSiteInput();
+      input.contents.push(clubAboutContent({ slug }));
+      const slugError = analyzeSite(input).diagnostics.find(
+        (item) =>
+          item.code === 'SLUG' &&
+          item.file === 'src/clubs/robotics/content/pages/about.mdx',
+      );
+      expect(slugError, `slug=${JSON.stringify(slug)}`).toBeTruthy();
+      expect(slugError?.field).toBe('slug');
+    }
+  });
+
+  it('resolves club page cover in the club and site shared scopes only', () => {
+    const bare = makeSiteInput();
+    bare.contents.push(clubAboutContent({ cover: { src: 'cover.png', alt: '封面' } }));
+    const bareError = analyzeSite(bare).diagnostics.find(
+      (item) => item.code === 'ASSET_BARE_REF_SCOPE',
+    );
+    expect(bareError?.file).toBe('src/clubs/robotics/content/pages/about.mdx');
+    expect(bareError?.field).toBe('cover');
+
+    const clubShared = makeSiteInput();
+    clubShared.assetFiles = [
+      {
+        key: 'club:robotics/photo.png',
+        filePath: 'src/clubs/robotics/content/assets/shared/photo.png',
+        scope: 'club',
+        club: 'robotics',
+        logical: 'photo.png',
+        bytes: 100,
+      },
+    ];
+    clubShared.contents.push(
+      clubAboutContent({ cover: { src: 'club:photo.png', alt: '封面' } }),
+    );
+    expect(
+      analyzeSite(clubShared).diagnostics.filter((item) => item.severity === 'error'),
+    ).toEqual([]);
+
+    const siteShared = makeSiteInput();
+    siteShared.assetFiles = [
+      {
+        key: 'site:images/photo.png',
+        filePath: 'src/site/content/assets/images/photo.png',
+        scope: 'site',
+        logical: 'images/photo.png',
+        bytes: 100,
+      },
+    ];
+    siteShared.contents.push(
+      clubAboutContent({ cover: { src: 'site:images/photo.png', alt: '封面' } }),
+    );
+    expect(
+      analyzeSite(siteShared).diagnostics.filter((item) => item.severity === 'error'),
+    ).toEqual([]);
+  });
+
+  it('validates club page MDX images and links in the club context', () => {
+    const input = makeSiteInput();
+    input.assetFiles = [
+      {
+        key: 'club:robotics/body.png',
+        filePath: 'src/clubs/robotics/content/assets/shared/body.png',
+        scope: 'club',
+        club: 'robotics',
+        logical: 'body.png',
+        bytes: 100,
+      },
+    ];
+    input.contents.push(
+      clubAboutContent(
+        {},
+        {
+          body: `<Image src="club:body.png" alt="正文图" />
+
+<Link to={{ to: 'entry', type: 'activity', id: 'open-day' }}>开放日</Link>
+
+<Link to={{ to: 'entry', type: 'activity', id: 'missing' }}>缺失</Link>`,
+        },
+      ),
+    );
+    const errors = analyzeSite(input).diagnostics.filter(
+      (item) => item.severity === 'error',
+    );
+    expect(errors.map((item) => item.code)).toEqual(['LINK_TARGET']);
+    expect(errors[0]?.file).toBe('src/clubs/robotics/content/pages/about.mdx');
+    expect(errors[0]?.field).toBe('body');
+    expect(errors[0]?.message).toContain('missing');
+  });
+
+  it('validates club about examples without routing them or counting shared owners', () => {
+    const input = makeSiteInput();
+    input.assetFiles = [
+      {
+        key: 'club:robotics/bg.png',
+        filePath: 'src/clubs/robotics/content/assets/shared/bg.png',
+        scope: 'club',
+        club: 'robotics',
+        logical: 'bg.png',
+        bytes: 100,
+      },
+    ];
+    (input.contents[0].data as Record<string, unknown>).images = [
+      { src: 'club:bg.png', alt: '背景' },
+    ];
+    input.contents.push(
+      clubAboutContent(
+        { cover: { src: 'club:bg.png', alt: '示例封面' } },
+        {
+          filePath: 'src/clubs/robotics/content/_examples/pages/about.mdx',
+          analysisFilePath: 'src/clubs/robotics/content/pages/about.mdx',
+          example: true,
+        },
+      ),
+    );
+    const { model, diagnostics } = analyzeSite(input);
+    expect(diagnostics.filter((item) => item.severity === 'error')).toEqual([]);
+    expect(model.clubPages.filter((page) => page.example)).toHaveLength(1);
+    expect(model.clubPages.some((page) => !page.example)).toBe(false);
+    expect(
+      model.routes.filter((route) => route.kind === 'club' && route.page === 'about'),
+    ).toHaveLength(1);
+    // The example does not add a second content owner: only the entry counts.
+    expect(
+      diagnostics.some(
+        (item) =>
+          item.code === 'SHARED_SINGLE_REF' && item.ref === 'club:robotics/bg.png',
+      ),
+    ).toBe(true);
+    expect(
+      diagnostics.some(
+        (item) =>
+          item.code === 'SHARED_UNUSED' && item.ref === 'club:robotics/bg.png',
+      ),
+    ).toBe(false);
+  });
+
+  it('counts a real club about page as a shared content owner', () => {
+    const input = makeSiteInput();
+    input.assetFiles = [
+      {
+        key: 'club:robotics/bg.png',
+        filePath: 'src/clubs/robotics/content/assets/shared/bg.png',
+        scope: 'club',
+        club: 'robotics',
+        logical: 'bg.png',
+        bytes: 100,
+      },
+    ];
+    (input.contents[0].data as Record<string, unknown>).images = [
+      { src: 'club:bg.png', alt: '背景' },
+    ];
+    input.contents.push(
+      clubAboutContent({ cover: { src: 'club:bg.png', alt: '社团封面' } }),
+    );
+    const { diagnostics } = analyzeSite(input);
+    expect(diagnostics.filter((item) => item.severity === 'error')).toEqual([]);
+    expect(
+      diagnostics.some(
+        (item) =>
+          item.code === 'SHARED_UNUSED' || item.code === 'SHARED_SINGLE_REF',
+      ),
+    ).toBe(false);
+  });
+
+  it('rejects the removed description field on a club about page', () => {
+    const input = makeSiteInput();
+    input.contents.push(clubAboutContent({ description: '旧描述字段' }));
+    const error = analyzeSite(input).diagnostics.find(
+      (item) =>
+        item.code === 'SCHEMA' &&
+        item.file === 'src/clubs/robotics/content/pages/about.mdx',
+    );
+    expect(error).toBeTruthy();
+    expect(error?.field).toBe('description');
+  });
+
+  it('counts a club about seo.ogImage as a shared content owner', () => {
+    const ogImage = {
+      key: 'club:robotics/og.png',
+      filePath: 'src/clubs/robotics/content/assets/shared/og.png',
+      scope: 'club' as const,
+      club: 'robotics',
+      logical: 'og.png',
+      bytes: 100,
+    };
+
+    const onlyPage = makeSiteInput();
+    onlyPage.assetFiles = [ogImage];
+    onlyPage.contents.push(
+      clubAboutContent({
+        seo: { ogImage: { src: 'club:og.png', alt: '社团分享图' } },
+      }),
+    );
+    const onlyPageDiagnostics = analyzeSite(onlyPage).diagnostics;
+    expect(onlyPageDiagnostics.filter((item) => item.severity === 'error')).toEqual([]);
+    expect(
+      onlyPageDiagnostics.some(
+        (item) =>
+          item.code === 'SHARED_SINGLE_REF' &&
+          item.severity === 'warning' &&
+          item.ref === 'club:robotics/og.png',
+      ),
+    ).toBe(true);
+    expect(
+      onlyPageDiagnostics.some(
+        (item) =>
+          item.code === 'SHARED_UNUSED' && item.ref === 'club:robotics/og.png',
+      ),
+    ).toBe(false);
+
+    const pageAndEntry = makeSiteInput();
+    pageAndEntry.assetFiles = [ogImage];
+    (pageAndEntry.contents[0].data as Record<string, unknown>).images = [
+      { src: 'club:og.png', alt: '背景' },
+    ];
+    pageAndEntry.contents.push(
+      clubAboutContent({
+        seo: { ogImage: { src: 'club:og.png', alt: '社团分享图' } },
+      }),
+    );
+    const pageAndEntryDiagnostics = analyzeSite(pageAndEntry).diagnostics;
+    expect(pageAndEntryDiagnostics.filter((item) => item.severity === 'error')).toEqual([]);
+    expect(
+      pageAndEntryDiagnostics.some(
+        (item) =>
+          item.code === 'SHARED_UNUSED' || item.code === 'SHARED_SINGLE_REF',
+      ),
+    ).toBe(false);
+  });
+
+  it('counts club about body images as shared content owners', () => {
+    const input = makeSiteInput();
+    input.assetFiles = [
+      {
+        key: 'club:robotics/body.png',
+        filePath: 'src/clubs/robotics/content/assets/shared/body.png',
+        scope: 'club',
+        club: 'robotics',
+        logical: 'body.png',
+        bytes: 100,
+      },
+    ];
+    (input.contents[0].data as Record<string, unknown>).images = [
+      { src: 'club:body.png', alt: '背景' },
+    ];
+    input.contents.push(
+      clubAboutContent(
+        {},
+        { body: '<Image src="club:body.png" alt="正文图" />' },
+      ),
+    );
+    const { diagnostics } = analyzeSite(input);
+    expect(diagnostics.filter((item) => item.severity === 'error')).toEqual([]);
+    expect(
+      diagnostics.some(
+        (item) =>
+          item.code === 'SHARED_UNUSED' || item.code === 'SHARED_SINGLE_REF',
+      ),
+    ).toBe(false);
   });
 });

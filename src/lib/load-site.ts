@@ -1,7 +1,12 @@
 import { getCollection } from 'astro:content';
 import { root as astroRoot } from 'astro:config/server';
 import { fileURLToPath } from 'node:url';
-import { buildSiteModel, SITE_PAGE_PATH, type SiteModel } from './site-model';
+import {
+  buildSiteModel,
+  CLUB_PAGE_PATH,
+  SITE_PAGE_PATH,
+  type SiteModel,
+} from './site-model';
 import { readRawSiteInput, type RawContent } from './site-files';
 import { imageMetadata } from './image-index';
 import { assetUrls } from './asset-url-index';
@@ -28,9 +33,13 @@ async function build(root: string): Promise<SiteModel> {
   const entries = await getCollection('content');
   const contents: RawContent[] = entries.map((entry) => {
     const filePath = (entry.filePath ?? '').split('\\').join('/');
-    const isSitePage = SITE_PAGE_PATH.test(filePath);
+    const kind: RawContent['kind'] = SITE_PAGE_PATH.test(filePath)
+      ? 'site-page'
+      : CLUB_PAGE_PATH.test(filePath)
+        ? 'club-page'
+        : 'entry';
     return {
-      kind: isSitePage ? 'site-page' : 'entry',
+      kind,
       data: entry.data as Record<string, unknown>,
       filePath,
       body: entry.body,

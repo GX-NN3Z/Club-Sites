@@ -8,12 +8,17 @@ import {
   readRawSiteInput,
   type RawContent,
 } from './site-files';
-import { analyzeSite } from './site-model';
+import { analyzeSite, CLUB_PAGE_PATH } from './site-model';
 import { formatDiagnostics } from './diagnostics';
 
 const ENTRY_PATH =
   /^src\/clubs\/([^/]+)\/content\/entries\/([^/]+)\/([^/]+)\.(md|mdx|ya?ml)$/;
 const SITE_PAGE_PATH = /^src\/site\/content\/pages\/(index|about)\.(md|mdx)$/;
+// Any markdown page under a club's pages directory. `about` is injected via
+// CLUB_PAGE_PATH; other names are passed through so the SiteModel reports
+// CONTENT_UNKNOWN with file context instead of a generic loader error.
+const CLUB_PAGE_CANDIDATE_PATH =
+  /^src\/clubs\/[^/]+\/content\/pages\/[^/]+\.(md|mdx)$/;
 const CONTENT_EXTENSIONS = new Set(['.md', '.mdx', '.yaml', '.yml']);
 
 /**
@@ -52,6 +57,7 @@ type InternalLoaderContext = LoaderContext & {
 
 type PendingEntry = {
   id: string;
+  kind: RawContent['kind'];
   /** Raw frontmatter plus path-derived identity, before `parseData`. */
   rawData: Record<string, unknown>;
   body?: string;
@@ -151,6 +157,24 @@ async function discoverFiles(rootDir: string): Promise<DiscoveredFile[]> {
         });
       }
     }
+    for (const file of await listFiles(path.join(clubContent, 'pages'))) {
+      if (CONTENT_EXTENSIONS.has(path.extname(file).toLowerCase())) {
+        files.push({
+          absolute: file,
+          relative: relativePath(rootDir, file),
+          isExample: false,
+        });
+      }
+    }
+    for (const file of await listFiles(path.join(clubContent, '_examples', 'pages'))) {
+      if (CONTENT_EXTENSIONS.has(path.extname(file).toLowerCase())) {
+        files.push({
+          absolute: file,
+          relative: relativePath(rootDir, file),
+          isExample: true,
+        });
+      }
+    }
   }
 
   const siteContent = path.join(srcDir, 'site', 'content');
@@ -190,14 +214,15 @@ function getEntryType(
 /**
  * Inject path-derived identity. For entries kind/page are never injected: the
  * model treats them as forbidden author fields. Site pages get kind/page only
- * when absent so an author conflict still reaches the model's clearer error.
+ * when absent, and club pages additionally get kind/page/club only when
+ * absent, so an author conflict still reaches the model's clearer error.
  */
 function injectIdentity(
   filePath: string,
   raw: Record<string, unknown>,
   options: { example?: boolean } = {},
 ): {
-  kind: 'entry' | 'site-page';
+  kind: 'entry' | 'site-page' | 'club-page';
   data: Record<string, unknown>;
   canonicalPath: string;
 } | undefined {
@@ -222,6 +247,21 @@ function injectIdentity(
     if (data.kind === undefined) data.kind = 'site-page';
     if (data.page === undefined) data.page = pageMatch[1];
     return { kind: 'site-page', data, canonicalPath };
+  }
+
+  const clubPageMatch = CLUB_PAGE_PATH.exec(canonicalPath);
+  if (clubPageMatch) {
+    const data: Record<string, unknown> = { ...raw };
+    if (data.kind === undefined) data.kind = 'club-page';
+    if (data.page === undefined) data.page = 'about';
+    if (data.club === undefined) data.club = clubPageMatch[1];
+    return { kind: 'club-page', data, canonicalPath };
+  }
+
+  // Unknown club page file (e.g. `content/pages/other.mdx`): pass it through
+  // unchanged so analyzeSite can report CONTENT_UNKNOWN with the real file.
+  if (CLUB_PAGE_CANDIDATE_PATH.test(canonicalPath)) {
+    return { kind: 'club-page', data: raw, canonicalPath };
   }
 
   return undefined;
@@ -292,7 +332,7 @@ export function clubContentLoader(): Loader {
 
           if (!identity) {
             throw new Error(
-              `${file.relative}: 内容文件必须位于 clubs/*/content/entries/{type}/ 或 site/content/pages/`,
+              `${file.relative}: 内容文件必须位于 clubs/*/content/entries/{type}/、clubs/*/content/pages/about.(md|mdx) 或 site/content/pages/`,
             );
           }
 
@@ -300,6 +340,7 @@ export function clubContentLoader(): Loader {
 
           const next: PendingEntry = {
             id,
+            kind: identity.kind,
             rawData: identity.data,
             body: info.body,
             filePath: file.relative,
@@ -316,7 +357,7 @@ export function clubContentLoader(): Loader {
 
       async function validatePrepared(prepared: PreparedContent): Promise<void> {
         const contents: RawContent[] = prepared.pending.map((entry) => ({
-          kind: SITE_PAGE_PATH.test(entry.filePath) ? 'site-page' : 'entry',
+          kind: entry.kind,
           data: entry.rawData,
           filePath: entry.filePath,
           body: entry.body,
