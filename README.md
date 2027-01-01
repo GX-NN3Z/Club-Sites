@@ -32,6 +32,16 @@ pnpm dev             # 本地预览（Astro 配置钩子会自动生成 registry
 
 2. **格式化**：`lint-staged` 对暂存的 `astro`/`cjs`/`css`/`js`/`json`/`jsx`/`md`/`mdx`/`mjs`/`ts`/`tsx`/`yaml`/`yml` 文件运行 `prettier --write --ignore-unknown` 并重新暂存；未暂存的修改不会被带入提交。配置见 `.prettierrc.json`、`.prettierignore` 与 `.lintstagedrc.json`。`pnpm format` 可手动格式化整个仓库。Prettier 忽略构建产物、生成文件、锁文件、故意损坏的夹具以及 `_drafts/`/`_archive/`；钩子不替代 `pnpm check`/`pnpm test`。`--no-verify` 可以绕过钩子，正常流程不应使用。
 
+## GitHub 自动化
+
+仓库在 `.github/` 下提供 CI、CodeQL 与 Dependabot 配置，行为规范见 [GitHub 自动化规范](spec/spec-process-cicd-repository-automation.md)：
+
+- **CI**：push/PR 到 `main`、每周一 UTC 02:17 和手动触发；安装冻结的 pnpm 依赖后执行 `pnpm check`、`pnpm test` 与 `pnpm build`。
+- **CodeQL**：push/PR 到 `main`、每周一 UTC 02:23 和手动触发；扫描 `javascript-typescript`，结果上传到 GitHub code scanning。
+- **Dependabot**：每周一 09:00（Asia/Shanghai）检查 `npm` 与 `github-actions`；minor/patch 版本更新按生态分组，每个生态最多 5 个未合并的版本更新 PR，major 更新单独处理；安全更新在仓库设置中启用后独立触发，不受该周计划限制。
+
+CodeQL 需要仓库允许 code scanning（公开仓库，或私有仓库启用 GitHub Advanced Security）；Dependabot 与安全更新还需要在 GitHub 仓库设置中启用对应功能。工作流默认只读，只有 CodeQL 任务拥有上传扫描结果所需的 `security-events: write`。
+
 ## 当前实现
 
 - **内容全部是测试/演示用示例**：`src/**/content/` 下的 2 个社团（`robotics`、`photography`）、3 个 type、条目、站点页、社团 about 页与资源都用于验证实现，不是待部署的生产内容；`astro.config.ts` 的 `site` 默认 `https://example.com`（可用 `SITE_URL` 覆盖）；已提供 404 页。
@@ -62,12 +72,14 @@ pnpm dev             # 本地预览（Astro 配置钩子会自动生成 registry
 - [资源指南](docs/ASSET_GUIDE.md)
 - [模板指南](docs/TEMPLATE_GUIDE.md)
 - [组件指南](docs/COMPONENT_GUIDE.md)
+- [GitHub 自动化规范](spec/spec-process-cicd-repository-automation.md)
 
 ## 目录
 
 ```
 .githooks/          # pre-commit：媒体检查 + lint-staged/Prettier
 .gitallowed         # 允许直接提交的媒体扩展名与存量例外路径
+.github/            # CI/CodeQL 工作流与 Dependabot 配置
 src/
 ├── schemas/        # 契约：类型、条目、集合、资源、链接、meta、组件/模板 Props
 ├── lib/            # SiteModel、preflight、装配、路径、资源、MDX、loader、registry 生成
@@ -77,6 +89,7 @@ src/
 └── pages/          # 极薄路由 + sitemap/robots
 docs/               # 设计基线与指南
 scripts/            # registry 生成器、独立 preflight CLI、Git 钩子与媒体检查
+spec/               # GitHub 自动化工作流规范
 tests/              # 单元测试、错误样例、构建测试
 ```
 

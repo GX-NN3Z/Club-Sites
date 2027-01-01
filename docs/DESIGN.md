@@ -29,6 +29,11 @@ v2 用四个机制补上：
 ├── package.json
 ├── .githooks/pre-commit           # 媒体白名单检查 + lint-staged/Prettier
 ├── .gitallowed                    # 允许直接提交的媒体扩展名与存量例外
+├── .github/
+│   ├── dependabot.yml             # npm 与 GitHub Actions 周更新
+│   └── workflows/
+│       ├── ci.yml                 # 校验、测试、构建
+│       └── codeql.yml             # JavaScript/TypeScript 代码扫描
 ├── .lintstagedrc.json
 ├── .prettierignore
 ├── .prettierrc.json
@@ -43,6 +48,8 @@ v2 用四个机制补上：
 │   ├── generate-registry.ts      # CLI：生成 typed registry
 │   ├── install-git-hooks.mjs     # 设置 core.hooksPath（pnpm prepare）
 │   └── validate.ts               # 独立 preflight CLI（调用同一 loader）
+├── spec/
+│   └── spec-process-cicd-repository-automation.md
 ├── tests/
 │   ├── fixtures/                 # 非法/边界样例（合法 fixture 在 helpers）
 │   ├── helpers/                  # 共享 fixture
@@ -421,7 +428,7 @@ MDX 诊断带行号；frontmatter 层面的资源/时间等诊断带 `file`/`fie
 ## 10. 非目标与暂停项
 
 - 运行时后端、数据库、在线 CMS、可视化编辑器；内容仍以仓库为唯一来源。
-- 部署与流水线。
+- 部署与发布流水线；仓库自动化仅包含校验、代码扫描与依赖更新，不包含部署或发布。
 - AI skills（继续暂停）。
 - 按社团定义私有 type/契约；type 与契约始终全局。
 - 正文任意组件/脚本；组件引用限于生成 registry；props 限于字面量。
@@ -509,6 +516,7 @@ MDX 诊断带行号；frontmatter 层面的资源/时间等诊断带 `file`/`fie
 - 2 个社团：`robotics`、`photography`。
 - 3 个 type：`activity`（MDX）、`workshop`（MDX）、`gallery`（YAML）；`workshop` 通过 registry 能力接入，不修改路由/loader/解析器。
 - Git 提交检查：`prepare` 启用 `.githooks`；pre-commit 先拒绝 `.gitallowed` 之外的原始图片/视频并打印转码命令，再对暂存文本文件运行 Prettier 并重新暂存。白名单当前允许 `.webp`、`.webm`、`.gif`、`.avif`、`.svg` 以及仓库中逐条列出的存量 PNG 精确路径。
+- GitHub 自动化：CI 在 push/PR、每周一 UTC 02:17 与手动触发时执行 `pnpm check`、`pnpm test`、`pnpm build`；CodeQL 在同等触发下扫描 `javascript-typescript` 并上传 code scanning；Dependabot 每周一 09:00（Asia/Shanghai）检查 npm 与 GitHub Actions，minor/patch 分组且每个生态最多 5 个开放版本更新 PR。规范见 `spec/spec-process-cicd-repository-automation.md`。
 - 12 个全站组件：`Hero`、`Card`、`Badge`、`Gallery`、`Image`、`Link`、`Timeline`、`MemberList`、`CodeBlock`、`CTA`、`Table`、`Tabs`。
 - 当前仓库内容为 16 个静态应用页面（sitemap 16 个应用页）+ 独立 `404.html` + `sitemap.xml` + `robots.txt`；`tests/build-slice.test.ts` 在临时副本注入 `activities/about.mdx` 等 fixture 后断言 17 个应用页面 = 16 个仓库页 + 1 个 about fixture 页，以及独立 `404.html`（测试副本的 sitemap 只含 17 个应用页，不含 404）；robotics 覆盖 `Badge` 与 `club_activity` 模板；photography 使用全站实现。覆盖通过真实视觉类体现：robotics 的 `Badge` 带 `badge-robotics` 类（不再追加“· 机器人社”文案），`club_activity` 覆盖在 `EventDetail` 外包裹 `activity-template--robotics` 类，样式在覆盖实现自身的 scoped `<style>` 中。
 - 生产模板/组件不含测试钩子或硬编码社团名（不写 `marker`/`overrideText`，不写 `data-template`/`data-template-override`/`data-badge`/`data-external`/`data-field` 等仅测试用 `data-*` 属性）；覆盖用视觉类 `badge-robotics`/`activity-template--robotics` 除外，相关样式在 `clubs/robotics/components/Badge.astro` 与 `clubs/robotics/templates/club_activity.astro` 的 scoped `<style>` 中（Astro 可能把样式打进共享 CSS，但只有带对应 class 的元素命中）。
