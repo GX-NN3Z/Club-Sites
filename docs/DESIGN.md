@@ -1,9 +1,9 @@
 # 社团展示静态生成器 — 设计基线 v2
 
-状态：**已冻结**（2027-01-01；已按同批确认决策同步修订实现细节）
+状态：**已冻结**（2027-01-01；已按同批确认决策同步修订实现细节；同日纳入 AI skills、角色文档与 Cloudflare Pages 部署）
 技术基线：Astro 7.5.x、`@astrojs/mdx` 8.x、TypeScript strict、Node 22.23+。
 
-> 这份文档替代原框架说明中与页面模型、引用模型、校验模型冲突的细节；原说明的五条设计原则与目录边界继续有效。原计划中的 AI skills 继续暂停，部署不在范围内。
+> 这份文档替代原框架说明中与页面模型、引用模型、校验模型冲突的细节；原说明的五条设计原则与目录边界继续有效。AI skills 与 Cloudflare Pages 部署已于 2027-01-01 纳入范围；GitHub 分支保护、Cloudflare Pages 项目/Access 白名单与部署 secrets/vars 在仓库外配置。
 
 ## 1. 结论
 
@@ -27,18 +27,28 @@ v2 用四个机制补上：
 ├── astro.config.ts
 ├── tsconfig.json
 ├── package.json
-├── .githooks/pre-commit           # 媒体白名单检查 + lint-staged/Prettier
+├── AGENTS.md                      # 仓库级 agent 入口：主 skill、文档索引与流程约束
+├── .agents/
+│   └── skills/                    # 项目级 AI skills；主 skill 为 club-site（入口与索引）
+├── .githooks/pre-commit           # 媒体白名单检查 + 25 MiB 上限 + lint-staged/Prettier
 ├── .gitallowed                    # 允许直接提交的媒体扩展名与存量例外
 ├── .github/
 │   ├── dependabot.yml             # npm 与 GitHub Actions 周更新
+│   ├── pull_request_template.md   # PR 模板：改动类型、内容审查者与自查
 │   └── workflows/
 │       ├── ci.yml                 # 校验、测试、构建
-│       └── codeql.yml             # JavaScript/TypeScript 代码扫描
+│       ├── codeql.yml             # JavaScript/TypeScript 代码扫描
+│       └── deploy.yml             # Cloudflare Pages 生产部署与 PR 预览
 ├── .lintstagedrc.json
 ├── .prettierignore
 ├── .prettierrc.json
 ├── docs/
 │   ├── DESIGN.md                 # 本文档
+│   ├── README.md                 # 文档索引（按角色/主题）
+│   ├── users/
+│   │   ├── maintainer.md         # 仓库维护者
+│   │   ├── content-creator.md    # 内容创作者
+│   │   └── reviewer.md           # 内容审查者
 │   ├── CONTENT_GUIDE.md
 │   ├── TEMPLATE_GUIDE.md
 │   ├── COMPONENT_GUIDE.md
@@ -389,13 +399,17 @@ type TypeListProps<T extends EntryType> = Omit<
 
 ## 8. 角色
 
-| 角色               | 可操作                                                                                                                             | 不可操作                         |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| 宣传成员           | `content/entries/**`、`content/_drafts/**`、`content/assets/entries/**`                                                            | meta、共享资源、模板、组件、契约 |
-| 社团维护者（新增） | `clubs/{club}/meta.yaml`、`clubs/{club}/content/assets/shared/**`                                                                  | 条目内容、模板、组件、契约       |
-| 模板/组件维护者    | `site/templates/**`、`site/components/**`、`clubs/*/templates/**`、`clubs/*/components/**`、`schemas/**`                           | 绕过契约；内容数据               |
-| 站点维护者         | `astro.config.*`、`lib/**`、`site/content/meta.yaml`、`site/content/types.yaml`、`site/content/pages/**`、`site/content/assets/**` | —                                |
-| AI 助手            | 只写草案（`_drafts/**`）、资源命名/alt 建议                                                                                        | 契约、共享资源、模板、组件       |
+| 角色                      | 可操作                                                                                                                                                             | 不可操作                                                 |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| 宣传成员（内容创作者）    | `content/entries/**`、`content/_drafts/**`、`content/assets/entries/**`；可自提交（需仓库 write 权限，靠 `main` 保护禁止直推）                                     | meta、共享资源、模板、组件、契约                         |
+| 社团维护者（新增）        | `clubs/{club}/meta.yaml`、`clubs/{club}/content/assets/shared/**`                                                                                                  | 条目内容、模板、组件、契约                               |
+| 模板/组件维护者           | `site/templates/**`、`site/components/**`、`clubs/*/templates/**`、`clubs/*/components/**`、`schemas/**`                                                           | 绕过契约；内容数据                                       |
+| 站点维护者                | `astro.config.*`、`lib/**`、`site/content/meta.yaml`、`site/content/types.yaml`、`site/content/pages/**`、`site/content/assets/**`                                 | —                                                        |
+| 内容审查者（新增）        | 审内容 PR 的事实与文风，给出通过/需修改结论；可选 GitHub 协作者 write 权限；无 GitHub 账号时通过 CF 预览（邮箱 OTP）或维护者提供的文件审查，由维护者在 PR 记录结论 | 合并 PR、技术合规判断、直接改模板/组件/契约/代码         |
+| AI 助手（内容创作者场景） | 写 `content/entries/**`、`content/_drafts/**`、条目私有资源；可开 PR，不得直推 `main`                                                                              | 契约、共享资源、模板、组件、站点页/社团 about、社团 meta |
+| AI 助手（维护者明确委托） | 可按维护者权限改契约/模板/组件/文档并开 PR，不得直推 `main`                                                                                                        | 绕过 PR/审查；未经委托的内容改动                         |
+
+用户文档（`docs/README.md`、`docs/users/*`）把站点维护者、模板/组件维护者与社团维护者统称为仓库维护者；内容创作者对应宣传成员；内容审查者为新增角色。内容创作者可自提交或交给维护者/AI 代提交；内容改动走 `club/<slug>`，维护改动走从 `main` 切出的 `maint/<topic>`（见 §12 决策 49）。内容 PR 的正式 GitHub 必需批准只认有 write 权限者；内容审查者没有 write 权限或没有 GitHub 账号时，由维护者记录其结论并正式批准。
 
 ## 9. 校验与测试
 
@@ -422,19 +436,22 @@ MDX 诊断带行号；frontmatter 层面的资源/时间等诊断带 `file`/`fie
 - `pnpm validate`：`scripts/validate.ts` 调用 Astro `sync`，运行 loader 内的同一 preflight；`pnpm check:examples` 是同一命令的别名（`scripts/validate.ts` → `astro sync`，复用同一 preflight；示例始终参与校验）；`pnpm check`：registry 生成 → validate → `astro check`；`pnpm build`：先 `pnpm check`（registry → preflight → `astro check`）再构建。Astro 配置钩子会在 `astro dev`/`sync`/`check`/`build` 前自动生成 registry。
 - `clubs/*/content/_examples/entries/`、`clubs/*/content/_examples/pages/` 与 `site/content/_examples/pages/` 复用同一 validator，但不进入 store/路由/引用计数；`_drafts`/`_archive` 不参与构建校验。
 - 提交前检查：`.githooks/pre-commit` 先运行 `scripts/check-staged-media.ts`（读取 `.gitallowed` 的扩展名与精确路径例外，拒绝原始图片/视频并打印转码命令），随后 `scripts/check-staged-size.ts` 按暂存 blob 拒绝达到或超过 25 MiB 的文件（`.gitallowed` 不豁免），再由 `lint-staged` 对暂存文本文件执行 Prettier 并重新暂存；`pnpm install` 的 `prepare` 或 `pnpm run hooks:install` 把 `core.hooksPath` 指向 `.githooks`。钩子不替代 `pnpm check`/`pnpm test`。
-- 测试：`SiteModel` / `validateSite` / `assemblePage` / `PathPolicy` / `AssetResolver` / MDX validator / `bindComponents` / `time` / `meta` / `link-resolver` / `site-url` / `content-modules-guard` / registry 生成器 的单元测试；`tests/loader-diagnostics.test.ts` 10 个真实 `astro sync` 诊断用例（含 `_examples` 同名异扩展名重复、社团 about 页的 `CLUB_PAGE_IDENTITY` 与缺失 `title`、非 about 社团 pages 的 `CONTENT_UNKNOWN`、社团 about 禁写 `type`），`tests/loader-duplicates.test.ts` 的重复 id 测试；`tests/build-slice.test.ts` 的 22 个用例覆盖 2 社团/3 type、17 个应用页（16 个仓库页 + `about` fixture）、独立 `404.html`、组件/模板覆盖（通过可见类名而非测试钩子）、GFM 表格/脚注渲染（含 `data-footnotes`/`data-footnote-backref`）、单 `<h1>` 与标题层级、17 个应用页 description 唯一、og PNG、404 的 `noindex`/无 canonical/不入 sitemap、产物无测试用 `data-*` 钩子（扫描含 404）、附件静态 URL（含图片附件的 metadata URL 下载）、全部 `_astro` 文件被 HTML 引用、sitemap 的 `<loc>` 与页面 URL 集合交叉核对、示例/草稿/归档/下划线资源隔离、共享计数无警告、仓库夹具存在性、社团 about 富文本（Badge 覆盖/优化图/Link/成员/关联链接、标题与 description、示例不外泄，robotics `.mdx` 与 photography `.md` 均构建）等；`tests/build-base.test.ts` 的 3 个用例覆盖 base 路径、缺失 registry 自动重建与 base-aware 404；新增 `tests/preflight-coverage.test.ts`（6）、`tests/preflight-wiring.test.ts`（5）、`tests/ordering.test.ts`（2）、`tests/asset-scan.test.ts`（1）、`tests/seo-noindex.test.ts`（3）、`tests/site-url.test.ts`（4）、`tests/club-pages.test.ts`（5）、`tests/content-modules-guard.test.ts`（7）共 8 个文件 33 个用例，覆盖 MDX 正文资源/链接、外链 host、图片大小、时区、导航与共享计数、模板/组件缺失、order/latest 排序、下划线资源扫描、noindex 继承与覆盖、`SITE_URL` 默认值/裸主机补 `https://`/http(s)/非法协议报错、club page schema/路径映射/示例/`CONTENT_UNKNOWN`/`.md`、`.mdx` content-modules 过期/残留键清理等；`tests/mdx-validate.test.ts` 14 个用例覆盖 MDX 正文 h1/标题跳级/Hero `headingLevel={2}`；`tests/path-policy.test.ts` 7 个用例覆盖 `404`/`index.html`/`404.html` 保留字，`tests/assemble-page.test.ts` 25 个用例覆盖空 `intro` 回退、无富文本/富文本 club about 与页面 meta 覆盖等；`tests/site-model.test.ts`（57 个用例）另覆盖 club 保留字 slug、`ENTRY_IDENTITY`、DST gap→`TIME_FORMAT`、fall-back 有效、未知字段拆分、成员头像大小写歧义、club about 页可选/诊断/资源 scope/示例计数、SEO `ogImage`/正文图 owner 等；`tests/git-media-policy.test.ts`（5）覆盖 `.gitallowed` 的扩展名/精确路径匹配与转码提示；`tests/git-size-policy.test.ts`（3）覆盖 25 MiB 边界、超限提示与仓库现有文件均在限制内。当前共 234 个 Vitest 用例（26 个测试文件）；`tests/contracts.typecheck.ts` 的类型级契约负例由 `pnpm check`/`astro check` 验证。
+- 测试：`SiteModel` / `validateSite` / `assemblePage` / `PathPolicy` / `AssetResolver` / MDX validator / `bindComponents` / `time` / `meta` / `link-resolver` / `site-url` / `content-modules-guard` / registry 生成器 的单元测试；`tests/loader-diagnostics.test.ts` 10 个真实 `astro sync` 诊断用例（含 `_examples` 同名异扩展名重复、社团 about 页的 `CLUB_PAGE_IDENTITY` 与缺失 `title`、非 about 社团 pages 的 `CONTENT_UNKNOWN`、社团 about 禁写 `type`），`tests/loader-duplicates.test.ts` 的重复 id 测试；`tests/build-slice.test.ts` 的 22 个用例覆盖 2 社团/3 type、17 个应用页（16 个仓库页 + `about` fixture）、独立 `404.html`、组件/模板覆盖（通过可见类名而非测试钩子）、GFM 表格/脚注渲染（含 `data-footnotes`/`data-footnote-backref`）、单 `<h1>` 与标题层级、17 个应用页 description 唯一、og PNG、404 的 `noindex`/无 canonical/不入 sitemap、产物无测试用 `data-*` 钩子（扫描含 404）、附件静态 URL（含图片附件的 metadata URL 下载）、全部 `_astro` 文件被 HTML 引用、sitemap 的 `<loc>` 与页面 URL 集合交叉核对、示例/草稿/归档/下划线资源隔离、共享计数无警告、仓库夹具存在性、社团 about 富文本（Badge 覆盖/优化图/Link/成员/关联链接、标题与 description、示例不外泄，robotics `.mdx` 与 photography `.md` 均构建）等；`tests/build-base.test.ts` 的 3 个用例覆盖 base 路径、缺失 registry 自动重建与 base-aware 404；新增 `tests/preflight-coverage.test.ts`（6）、`tests/preflight-wiring.test.ts`（5）、`tests/ordering.test.ts`（2）、`tests/asset-scan.test.ts`（1）、`tests/seo-noindex.test.ts`（3）、`tests/site-url.test.ts`（4）、`tests/club-pages.test.ts`（5）、`tests/content-modules-guard.test.ts`（7）共 8 个文件 33 个用例，覆盖 MDX 正文资源/链接、外链 host、图片大小、时区、导航与共享计数、模板/组件缺失、order/latest 排序、下划线资源扫描、noindex 继承与覆盖、`SITE_URL` 默认值/裸主机补 `https://`/http(s)/非法协议报错、club page schema/路径映射/示例/`CONTENT_UNKNOWN`/`.md`、`.mdx` content-modules 过期/残留键清理等；`tests/mdx-validate.test.ts` 14 个用例覆盖 MDX 正文 h1/标题跳级/Hero `headingLevel={2}`；`tests/path-policy.test.ts` 7 个用例覆盖 `404`/`index.html`/`404.html` 保留字，`tests/assemble-page.test.ts` 25 个用例覆盖空 `intro` 回退、无富文本/富文本 club about 与页面 meta 覆盖等；`tests/site-model.test.ts`（57 个用例）另覆盖 club 保留字 slug、`ENTRY_IDENTITY`、DST gap→`TIME_FORMAT`、fall-back 有效、未知字段拆分、成员头像大小写歧义、club about 页可选/诊断/资源 scope/示例计数、SEO `ogImage`/正文图 owner 等；`tests/git-media-policy.test.ts`（5）覆盖 `.gitallowed` 的扩展名/精确路径匹配与转码提示；`tests/git-size-policy.test.ts`（3）覆盖 25 MiB 边界、超限提示与仓库现有文件均在限制内。当前共 238 个 Vitest 用例（27 个测试文件）；`tests/skills.test.ts` 的 4 个用例覆盖 `.agents/skills` 的 frontmatter、名称、主索引与 `AGENTS.md` 入口；`tests/contracts.typecheck.ts` 的类型级契约负例由 `pnpm check`/`astro check` 验证。
 - 第一个实现里程碑是垂直切片：2 个社团、2 个 type、1 个 MDX 组件、1 个社团模板覆盖、1 个社团组件覆盖、1 个共享资源、1 个错误样例；先做三个 spike：动态模板 + Props 断言、MDX 注入 + AST、preflight 挂载点。当前实现已扩展到 3 个 type 与 12 个组件。
 - 技术基线锁定 `astro@7.5.8` + `@astrojs/mdx@8.2.1` + `remark-gfm@4.0.1`；版本升级按契约变更处理。
 
-## 10. 非目标与暂停项
+## 10. 非目标与边界
 
 - 运行时后端、数据库、在线 CMS、可视化编辑器；内容仍以仓库为唯一来源。
-- 部署与发布流水线；仓库自动化仅包含校验、代码扫描与依赖更新，不包含部署或发布。
-- AI skills（继续暂停）。
 - 按社团定义私有 type/契约；type 与契约始终全局。
 - 正文任意组件/脚本；组件引用限于生成 registry；props 限于字面量。
 - 把模板抽象成 DSL；模板仍是原始 Astro。
 - 内容资源进入 `public/`；`public/` 只放与内容无关的静态文件。
+- GitHub 分支保护/rulesets、Cloudflare Pages 项目、预览 Access 策略/邮箱白名单、部署 secrets/vars 在外部手工配置；仓库只提供工作流与文档，不自动创建或修改这些设置。
+- 部署目标限定 Cloudflare Pages；不包含 GitHub Pages、其他部署平台或 GitHub Releases。
+- 不自动合并 PR；AI 不直推 `main`；workflow 不自动修改 Cloudflare Access 白名单。
+- 同仓库 write 协作者被视为受信任：预览工作流会运行 PR 分支上的 workflow 与构建代码，并可访问部署 secrets；只应把 write 权限授予可信创作者，维护者需审查工作流/构建脚本改动；fork 与 Dependabot PR 跳过预览。
+- 仓库按公开仓库使用：PR 与 PR 评论（含预览链接评论）对公众可见；预览内容由 Cloudflare Access 保护；邮箱、Access 白名单、token 等敏感信息不写入 PR/评论或仓库文件。
 
 ## 11. 扩展清单
 
@@ -510,14 +527,27 @@ MDX 诊断带行号；frontmatter 层面的资源/时间等诊断带 `file`/`fie
 44. Astro content-modules 缓存清理只针对 `.mdx` 来源（`.md` 不进入映射）；缓存缺少当前 `.mdx` 或残留已删除/改名 `.mdx` 键时删除整份缓存。
 45. 社团 `content/pages/` 下非 `about` 文件（含 `_examples/pages`）由 loader 放行后由 SiteModel 报 `CONTENT_UNKNOWN`，不新增第二类社团页。
 
+2027-01-01 文档、AI skills 与 Cloudflare Pages 部署补充决策：
+
+46. 用户文档按角色组织（`docs/README.md` + `docs/users/{maintainer,content-creator,reviewer}.md`），保留四篇主题指南并交叉链接；仓库维护者统称站点/模板组件/社团维护者，内容创作者对应宣传成员，内容审查者为新增角色。
+47. 项目级 AI skills 放在 `.agents/skills/`，根 `AGENTS.md` 作为入口；主 skill `club-site` 提供项目结构、skills 索引与全局约束，四个操作 skill 为 `add-content-type`、`create-content`、`manage-clubs-and-entries`、`add-component`；skills 由 Vitest 校验 frontmatter/名称/主索引/AGENTS 指针。
+48. AI 权限分场景：内容创作者场景的 AI 只写条目/草稿/条目私有资源；维护者明确委托时可按维护者权限改契约/模板/组件/文档；两种场景都不得直推 `main`，全部走 PR，由内容审查者/维护者审查。
+49. 分支与 worktree：内容改动用每社团长期分支 `club/<slug>` 与 worktree `../club-site-<club>`；维护改动从 `main` 切短生命周期分支 `maint/<topic>` 与 worktree `../club-site-maint-<topic>`，PR 到 `main` 后删除；PR 用 merge commit，合入后把 `main` merge 回社团分支（不 force-push），维护分支无需回并。
+50. 审查与合并：所有改动走 PR；内容 PR = 已发布条目/页面（`content/entries`、`content/pages`）、社团 `meta.yaml`，或新增/移除社团；内容审查者在 PR 模板记录并与维护者沟通，维护者技术审查并合并。GitHub 必需批准只认有 write 权限者；内容审查者 GitHub 账号/write 可选，有 write 时其 Approve 可计入必需批准，无 write 或无账号时由维护者记录结论并正式批准。`main` 保护：PR + 1 批准 + 必需检查 CI `Verify site` + 要求分支最新 + 过期批准失效 + 禁止强推/删除 + 管理员不可绕过 + 不启用线性历史；无 CODEOWNERS。
+51. 部署：Cloudflare Pages + GitHub Actions + `cloudflare/wrangler-action@v4`；push `main`（或 `main` 上的手动 dispatch）运行 `pnpm test` + `pnpm build` 后部署生产；同仓库、非 Dependabot PR 运行 `pnpm build` 后部署预览并更新同一条 PR 评论；fork/Dependabot PR 跳过预览；生产/预览均使用仓库变量 `SITE_URL`，部署前守卫非空；CF 项目、预览 Access 策略（维护者 Cloudflare 账号 + 内容审查者/PR 提交者邮箱 OTP 白名单，维护者手动维护）、secrets/vars 与分支保护在外部配置；工作流不创建 GitHub Deployment。
+52. 移除语义：条目先归档到 `content/_archive/` 并移动私有资源，确认后再物理删除；社团移除直接删目录并清理引用；两类删除都需用户明确确认。
+53. 校验：`tests/skills.test.ts` 校验 skills/入口；部署 YAML 用 actionlint 本地验证；不新增 npm 依赖，wrangler 由 action 默认安装；`--no-verify` 不应使用。
+
 ## 13. 实现状态
 
-当前仓库实现了本文档的范围，但当前 `src/**/content/` 下的社团、条目、站点页、社团 about 页与资源全部是测试/演示用示例，不是生产内容；`astro.config.ts` 的 `site` 默认 `https://example.com`，可用 `SITE_URL` 覆盖。仓库已包含 404 页、社团 about 富文本示例与预置的示例/草稿/归档/共享资源夹具；构建测试只在临时副本中注入少量额外 fixture 与探针，不修改仓库内容树。
+当前仓库实现了本文档的范围，但当前 `src/**/content/` 下的社团、条目、站点页、社团 about 页与资源全部是测试/演示用示例，不是生产内容；`astro.config.ts` 的 `site` 默认 `https://example.com`，可用 `SITE_URL` 覆盖。仓库已包含 404 页、社团 about 富文本示例、预置的示例/草稿/归档/共享资源夹具、角色文档、AI skills 与 Cloudflare Pages 部署工作流；构建测试只在临时副本中注入少量额外 fixture 与探针，不修改仓库内容树。
 
 - 2 个社团：`robotics`、`photography`。
 - 3 个 type：`activity`（MDX）、`workshop`（MDX）、`gallery`（YAML）；`workshop` 通过 registry 能力接入，不修改路由/loader/解析器。
 - Git 提交检查：`prepare` 启用 `.githooks`；pre-commit 先拒绝 `.gitallowed` 之外的原始图片/视频并打印转码命令，再按暂存 blob 拒绝达到或超过 25 MiB 的文件（`.gitallowed` 不豁免），最后对暂存文本文件运行 Prettier 并重新暂存。白名单当前允许 `.webp`、`.webm`、`.gif`、`.avif`、`.svg` 以及仓库中逐条列出的存量 PNG 精确路径。
-- GitHub 自动化：CI 在 push/PR、每周一 UTC 02:17 与手动触发时执行 `pnpm check`、`pnpm test`、`pnpm build`；CodeQL 在同等触发下扫描 `javascript-typescript` 并上传 code scanning；Dependabot 每周一 09:00（Asia/Shanghai）检查 npm 与 GitHub Actions，minor/patch 分组且每个生态最多 5 个开放版本更新 PR。规范见 `spec/spec-process-cicd-repository-automation.md`。
+- GitHub 自动化：CI 在 push/PR、每周一 UTC 02:17 与手动触发时执行 `pnpm check`、`pnpm test`、`pnpm build`；CodeQL 在同等触发下扫描 `javascript-typescript` 并上传 code scanning；Dependabot 每周一 09:00（Asia/Shanghai）检查 npm 与 GitHub Actions，minor/patch 分组且每个生态最多 5 个开放版本更新 PR；`deploy.yml` 在 push `main` 或 `main` 上的手动 dispatch 时运行 `pnpm test` + `pnpm build` 后部署 Cloudflare Pages 生产，在同仓库、非 Dependabot PR 上运行 `pnpm build` 后部署预览并更新同一条 PR 评论。规范见 `spec/spec-process-cicd-repository-automation.md`。
+- 文档与 AI skills：`docs/README.md`、`docs/users/{maintainer,content-creator,reviewer}.md`、`.agents/skills/` 的 5 个 skill（主 skill `club-site`）、根 `AGENTS.md` 与 `.github/pull_request_template.md`；`tests/skills.test.ts` 校验 skills frontmatter/名称/主索引/AGENTS 指针。
+- Cloudflare Pages 部署：`deploy.yml` 使用 `cloudflare/wrangler-action@v4`、`vars.SITE_URL`/`vars.CF_PAGES_PROJECT`/`vars.CLOUDFLARE_ACCOUNT_ID` 与 `secrets.CLOUDFLARE_API_TOKEN`；预览走 CF Access（维护者 Cloudflare 账号 + 内容审查者/PR 提交者邮箱 OTP 白名单，维护者手动维护）；fork 与 Dependabot PR 跳过预览；CF 项目、Access/secrets/vars 与分支保护需在外部手工配置；本 checkout 没有 remote 与 CF 凭据，未在真实 CF 项目上验证部署。
 - 12 个全站组件：`Hero`、`Card`、`Badge`、`Gallery`、`Image`、`Link`、`Timeline`、`MemberList`、`CodeBlock`、`CTA`、`Table`、`Tabs`。
 - 当前仓库内容为 16 个静态应用页面（sitemap 16 个应用页）+ 独立 `404.html` + `sitemap.xml` + `robots.txt`；`tests/build-slice.test.ts` 在临时副本注入 `activities/about.mdx` 等 fixture 后断言 17 个应用页面 = 16 个仓库页 + 1 个 about fixture 页，以及独立 `404.html`（测试副本的 sitemap 只含 17 个应用页，不含 404）；robotics 覆盖 `Badge` 与 `club_activity` 模板；photography 使用全站实现。覆盖通过真实视觉类体现：robotics 的 `Badge` 带 `badge-robotics` 类（不再追加“· 机器人社”文案），`club_activity` 覆盖在 `EventDetail` 外包裹 `activity-template--robotics` 类，样式在覆盖实现自身的 scoped `<style>` 中。
 - 生产模板/组件不含测试钩子或硬编码社团名（不写 `marker`/`overrideText`，不写 `data-template`/`data-template-override`/`data-badge`/`data-external`/`data-field` 等仅测试用 `data-*` 属性）；覆盖用视觉类 `badge-robotics`/`activity-template--robotics` 除外，相关样式在 `clubs/robotics/components/Badge.astro` 与 `clubs/robotics/templates/club_activity.astro` 的 scoped `<style>` 中（Astro 可能把样式打进共享 CSS，但只有带对应 class 的元素命中）。
@@ -526,7 +556,7 @@ MDX 诊断带行号；frontmatter 层面的资源/时间等诊断带 `file`/`fie
 - 社团 about 富文本：`clubs/{club}/content/pages/about.(md|mdx)` 可选；仓库演示 robotics 用 `about.mdx`（含 Badge/Image/Link）、photography 用 `about.md`（纯 Markdown、无组件），robotics `_examples/pages/about.mdx` 仅校验；无文件时回退 meta 简介/成员/链接。`club_about` 保留 `<h2>关于 {club.name}</h2>`、intro、成员、关联链接，并在有 `content` 时渲染富文本正文；正文资源 scope 为 club、链接按当前社团解析；`cover`、正文 `<Image>`、`seo.ogImage` 均计入内容引用方（示例不计）。
 - SEO：club about 无富文本页或 `summary` 为空时 description 回退 `club.intro`，有富文本页时使用页 `summary`（`seo.description` 优先）；title 缺省回退 `关于 {club.name}`；type-list 的 description 为 `{club.name}：{meta.intro || meta.listIntro}`（空串视为缺失）；17 个应用页的 description 唯一；默认 `og:image` 为 `site:brand/og.png`（1200×630 PNG），favicon 仍为 `brand/icon.svg`；`seo.noindex` 按 site → club → page 继承/覆盖。
 - MDX 注入（含 GFM 表格/任务列表/删除线/autolink/脚注、标题层级检查与 MDX `<Hero headingLevel={2}>`）、社团 about 富文本、本地图片优化、SVG 原图直出、外链图片、非图片附件静态下载/图片附件 metadata URL、视频链接、四层 meta、类型/模板/组件契约检查、preflight、草稿/下划线文件忽略、示例校验、跨 type id 查重、club 保留字 slug、示例同名异扩展名重复 id、未知字段拆分诊断、成员头像大小写歧义、导航省略空类型、`LinkResolverPort` 的 `resolve`/`resolveNav`、`_astro` 产物全部被 HTML 引用、预置内容夹具与 `SITE_URL` 覆盖均已跑通。
-- 234 个 Vitest 用例（26 个测试文件）；`tests/fixtures/invalid.mdx` 是错误样例；`pnpm check`、`pnpm build`、`pnpm test` 通过（由 lead 集成验证）。`tests/build-slice.test.ts` 的 22 个用例在临时副本中加入仅测试用的 `debug-content` 探针、坏 `_secret/leak.png`、大写 `COVER2.PNG`、`activities/about.mdx`、空类型导航项与 GFM 表格/脚注，并断言 17 个应用页 + `404.html`、每页唯一 `<h1>` 且标题层级不跳级、17 个应用页 description 唯一、产物无测试用 `data-*` 钩子（扫描范围包含 404）、夹具存在性、图片附件构建级下载链接、GFM 脚注的 `data-footnotes`/`data-footnote-backref`、附件静态 URL、`_astro/` 文件全部被 HTML 引用、sitemap 的 `<loc>` 与页面 URL 集合一致、无 SHARED 警告、社团 about 富文本（Badge 覆盖/优化图/Link/成员/关联链接/标题与 description/示例不外泄，robotics `.mdx` 与 photography `.md` 均构建）等；`tests/build-base.test.ts` 的 3 个用例验证 base 路径、缺失 registry 自动重建与 base-aware 404。`tests/loader-diagnostics.test.ts` 含 10 个真实 `astro sync` 用例（含 `_examples` 同名异扩展名重复、社团 about 页的 `CLUB_PAGE_IDENTITY` 与缺失 `title`、非 about 社团 pages 的 `CONTENT_UNKNOWN`、社团 about 禁写 `type`），`tests/site-model.test.ts`（57 个用例）含保留字 club slug、DST gap→`TIME_FORMAT`、成员头像歧义、club about 页可选/诊断/资源 scope/示例计数、SEO `ogImage`/正文图 owner 等回归；`tests/mdx-validate.test.ts` 14 个用例覆盖 h1 拒绝、标题跳级、`Hero headingLevel={2}`；`tests/path-policy.test.ts` 7 个用例覆盖 `404`/`index.html`/`404.html` 保留字，`tests/assemble-page.test.ts` 25 个用例覆盖空 `intro` 回退、无富文本/富文本 club about 与页面 meta 覆盖等。新增 `tests/preflight-coverage.test.ts`（6）、`preflight-wiring.test.ts`（5）、`ordering.test.ts`（2）、`asset-scan.test.ts`（1）、`seo-noindex.test.ts`（3）、`site-url.test.ts`（4）、`club-pages.test.ts`（5）、`content-modules-guard.test.ts`（7）共 8 个文件 33 个用例；`git-media-policy.test.ts`（5）覆盖 `.gitallowed` 的扩展名/精确路径白名单、仓库现有媒体均可提交与转码提示；`git-size-policy.test.ts`（3）覆盖 25 MiB 边界、超限提示与仓库现有文件均在限制内。
+- 238 个 Vitest 用例（27 个测试文件）；`tests/fixtures/invalid.mdx` 是错误样例；`pnpm check`、`pnpm build`、`pnpm test` 通过（由 lead 集成验证）。`tests/build-slice.test.ts` 的 22 个用例在临时副本中加入仅测试用的 `debug-content` 探针、坏 `_secret/leak.png`、大写 `COVER2.PNG`、`activities/about.mdx`、空类型导航项与 GFM 表格/脚注，并断言 17 个应用页 + `404.html`、每页唯一 `<h1>` 且标题层级不跳级、17 个应用页 description 唯一、产物无测试用 `data-*` 钩子（扫描范围包含 404）、夹具存在性、图片附件构建级下载链接、GFM 脚注的 `data-footnotes`/`data-footnote-backref`、附件静态 URL、`_astro/` 文件全部被 HTML 引用、sitemap 的 `<loc>` 与页面 URL 集合一致、无 SHARED 警告、社团 about 富文本（Badge 覆盖/优化图/Link/成员/关联链接/标题与 description/示例不外泄，robotics `.mdx` 与 photography `.md` 均构建）等；`tests/build-base.test.ts` 的 3 个用例验证 base 路径、缺失 registry 自动重建与 base-aware 404。`tests/loader-diagnostics.test.ts` 含 10 个真实 `astro sync` 用例（含 `_examples` 同名异扩展名重复、社团 about 页的 `CLUB_PAGE_IDENTITY` 与缺失 `title`、非 about 社团 pages 的 `CONTENT_UNKNOWN`、社团 about 禁写 `type`），`tests/site-model.test.ts`（57 个用例）含保留字 club slug、DST gap→`TIME_FORMAT`、成员头像歧义、club about 页可选/诊断/资源 scope/示例计数、SEO `ogImage`/正文图 owner 等回归；`tests/mdx-validate.test.ts` 14 个用例覆盖 h1 拒绝、标题跳级、`Hero headingLevel={2}`；`tests/path-policy.test.ts` 7 个用例覆盖 `404`/`index.html`/`404.html` 保留字，`tests/assemble-page.test.ts` 25 个用例覆盖空 `intro` 回退、无富文本/富文本 club about 与页面 meta 覆盖等。新增 `tests/preflight-coverage.test.ts`（6）、`preflight-wiring.test.ts`（5）、`ordering.test.ts`（2）、`asset-scan.test.ts`（1）、`seo-noindex.test.ts`（3）、`site-url.test.ts`（4）、`club-pages.test.ts`（5）、`content-modules-guard.test.ts`（7）共 8 个文件 33 个用例；`git-media-policy.test.ts`（5）覆盖 `.gitallowed` 的扩展名/精确路径白名单、仓库现有媒体均可提交与转码提示；`git-size-policy.test.ts`（3）覆盖 25 MiB 边界、超限提示与仓库现有文件均在限制内；`tests/skills.test.ts`（4）覆盖 `.agents/skills` 的 frontmatter、名称、主索引与 `AGENTS.md` 入口。
 
 实现注记：
 
@@ -544,7 +574,7 @@ MDX 诊断带行号；frontmatter 层面的资源/时间等诊断带 `file`/`fie
 
 已知边界（不在本轮修复范围）：
 
-- 部署配置与 AI skills 不在本仓库范围；`site` 默认 `https://example.com`，可用 `SITE_URL` 覆盖。
+- 部署工作流、角色文档与 AI skills 已加入；Cloudflare Pages 项目、预览 Access 策略/邮箱白名单、部署 secrets/vars 与 GitHub 分支保护仍需在外部手工配置；当前 checkout 没有 remote 与 CF 凭据，部署工作流未在真实 CF 项目上验证。`site` 默认 `https://example.com`，生产部署前用仓库变量 `SITE_URL` 覆盖（解析规则见 README 与 §13 实现注记 8）；预览构建也使用同一 `SITE_URL`，由 CF 默认 `noindex` 与 Access 保护。
 - `_drafts/`、`_archive/` 不参与构建校验；`_examples/` 参与校验但不生成路由。当前仓库已预置 site 的 `_drafts`、`_examples/pages`、`assets/shared/site-cover.png`、`assets/brand/og.png`，robotics 的 `_drafts`、`_examples/entries`、`_examples/pages`、`_archive`，以及 robotics 的 `content/pages/about.mdx`、photography 的 `content/pages/about.md`；`clubs/photography` 未预置 `_drafts`、`_archive`、`_examples` 这些可选目录。
 - frontmatter 层面的资源/时间等错误诊断带 `file`/`field`（资源类另外带 `ref`）但没有行号；MDX 诊断带行号。
 - 外链图片的 `width`/`height` 可选，不强制填写。

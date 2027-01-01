@@ -1,5 +1,7 @@
 # 组件指南
 
+> 角色与工作流：本指南面向仓库维护者，请先读 [维护者指南](users/maintainer.md)。全部文档入口见 [docs/README.md](README.md)。
+
 ## 两层契约
 
 - **内容契约**（`src/schemas/component-props.ts`）：MDX 与模板写的 props，例如 `cover: ImageRef`、`to: LinkTarget`、`images: ImageRef[]`。

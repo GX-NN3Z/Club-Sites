@@ -1,5 +1,9 @@
 # 内容作者指南
 
+> 角色与工作流：内容创作者请先读 [内容创作者指南](users/content-creator.md)；维护者的编辑、审查与发布流程见 [维护者指南](users/maintainer.md)。全部文档入口见 [docs/README.md](README.md)。
+
+> 角色边界：内容创作者负责条目（活动/工作坊/图库）、`_drafts/` 与条目私有资源；站点页与社团 about 富文本是**维护者操作**。需要修改它们时找维护者。
+
 你只需要做三件事：**加内容文件、写 frontmatter、放资源**。不要改路由、模板、组件或契约。
 
 仓库当前的内容全部是测试/演示用示例（参见 README 与 DESIGN §13），不是待部署的生产内容。
@@ -75,7 +79,7 @@ images:
 - type 的目录名/URL 段由 `content-types.ts` 契约固定；type URL 段不能是 `about`、`index`、`404`、`index.html`、`404.html`、`sitemap.xml`、`robots.txt`，type key 只保留 `index`。
 - 条目 id/slug 不设保留字：`sitemap.xml`、`robots.txt`、`404`、`index.html`、`404.html` 可以作为条目文件名或 slug（条目 URL 在 `/{club}/{type}/` 下，不与顶层路由/文件冲突）。
 
-## 站点页 frontmatter
+## 站点页 frontmatter（维护者操作）
 
 站点页固定为 `src/site/content/pages/index`（路由 `/`）与 `about`（路由 `/about`），扩展名可用 `.mdx` 或纯 Markdown `.md`；正文与条目共用同一套 MDX/Markdown 规则。frontmatter 契约以 DESIGN §4 为准：
 
@@ -105,7 +109,7 @@ seo:
 - `tags`/`order` 作为公共契约字段接受；当前站点页模板不渲染 `cover`/`tags`/`order`。
 - 站点页不能写 `club`/`type`（`SITE_PAGE_FORBIDDEN_FIELD`）；`kind`/`page` 由路径决定，写错值会报 `SITE_PAGE_KIND`/`SITE_PAGE_PAGE`。
 
-## 社团 about 富文本
+## 社团 about 富文本（维护者操作）
 
 社团 about 页是**可选**的富文本页，固定放在 `src/clubs/{club}/content/pages/about.mdx`（或纯 Markdown `about.md`）；没有该文件时，社团 about 仍按原行为展示 `meta.yaml` 的简介、成员与关联链接。页面路由始终是 `/{club}/about`，不会因为该文件新增或改变路由。仓库演示：robotics 使用 `about.mdx`（含 Badge/Image/Link），photography 使用 `about.md`（纯 Markdown、无组件）。
 

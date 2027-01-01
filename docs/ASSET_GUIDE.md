@@ -1,5 +1,7 @@
 # 资源指南
 
+> 角色与工作流：内容创作者请先读 [内容创作者指南](users/content-creator.md)；维护者的编辑、审查与发布流程见 [维护者指南](users/maintainer.md)。全部文档入口见 [docs/README.md](README.md)。
+
 ## 归属层级
 
 | 层级     | 位置                                        | 引用写法                              | 作用范围       |

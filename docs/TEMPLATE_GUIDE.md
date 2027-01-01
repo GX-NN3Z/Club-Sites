@@ -1,5 +1,7 @@
 # 模板指南
 
+> 角色与工作流：本指南面向仓库维护者，请先读 [维护者指南](users/maintainer.md)。全部文档入口见 [docs/README.md](README.md)。
+
 模板就是普通 `.astro` 组件；区别只在于它接收统一的 `PageContext`。
 
 ```astro
@@ -11,6 +13,7 @@ type Props = EntryProps<'activity'>;
 const { site, seo, theme, club, entry, content: Content, media, components } = Astro.props;
 const { Hero, Timeline, Gallery } = components;
 ---
+
 <ClubLayout site={site} club={club} seo={seo} theme={theme} components={components}>
   <Hero title={entry.title} subtitle={entry.summary} cover={entry.cover} />
   {Content && <Content components={components} />}
