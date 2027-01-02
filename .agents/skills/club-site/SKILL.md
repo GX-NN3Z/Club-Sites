@@ -37,7 +37,7 @@ whenToUse: 开始任何 club-site 仓库任务时；不确定权限、分支、P
   - `content/assets/`（`brand/`、`shared/` 等全站共享资源）；`content/_drafts/`、`content/_examples/`。
   - `templates/`（全站模板集）、`components/`（12 个全站组件的实现）、`layouts/`（`BaseLayout`/`ClubLayout`）、`partials/`（`SiteHeader`、`SiteFooter`、`ClubWall`、`TypeDirectory`、`ClubSubnav`、`EventDetail`、`WorkDetail`、`EntryByline` 与 `entry-credits.ts` 等）、`styles/`（`site.css`、`components.css`）。
 - `src/schemas/`：契约。`content-types.ts`（type registry）、`entries.ts`（条目 schema）、`template-props.ts`（模板上下文/契约映射）、`component-props.ts`（组件内容/resolved 契约）、`assets.ts`、`links.ts`、meta/page schema、`contract-check.ts`。
-- `src/lib/`：loader、`SiteModel`/preflight、页面装配、registry 生成、组件绑定、资源/链接/MDX 校验、路径策略、`SITE_URL` 解析等。
+- `src/lib/`：loader、`SiteModel`/preflight、页面装配、registry 生成、组件绑定、资源/链接/MDX 校验、路径策略、`SITE_URL` 解析、字体子集生成与注入（`font-subsets.ts`/`font-integration.ts`）等；字体子集生成产物（`src/generated/fonts/`、`public/generated/fonts/`、`dist/generated/fonts/`）不提交。
 - `src/pages/`：极薄路由（`index`、`about`、`[...path]`、`404`、`sitemap.xml.ts`、`robots.txt.ts`）。
 - `src/generated/registry.ts`：生成的模板/组件 registry，不手改。
 - `docs/`：`DESIGN.md`、内容/模板/组件/资源指南、`docs/README.md` 与用户文档。

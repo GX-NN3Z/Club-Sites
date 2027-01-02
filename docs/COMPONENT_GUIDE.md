@@ -40,13 +40,18 @@
 - `<Link>`：内容 props 为 `to: LinkTarget`；绑定层解析为 URL，输出带 `content-link` 语义类的内联链接。
 - 站点页与社团 about 富文本页使用同一组件表；社团 about 页的 `Image`/`Link` 按当前社团 scope 绑定（资源需 `club:`/`site:` 或外链，链接按当前社团解析）。
 - `Card` / `CTA` 的 `to` 与 `Hero` 的 `actions[].to` 使用 `LinkTarget`，不是原始路径。`Hero` 内容契约有可选 `headingLevel: 1 | 2`（默认 1）：模板中的 `Hero` 仍输出页面唯一的 `<h1>`，`headingLevel={2}` 输出 `<h2>`；MDX 正文中的 `<Hero>` 必须显式 `headingLevel={2}`（`MDX_HERO_HEADING`，省略或 `1` 均拒绝），页面唯一 `h1` 由模板提供。使用 `Hero` 的页面通过 `ClubLayout pageHeading={false}` 让布局不自带 `<h1>`。
+- `Hero` 支持可选背景图：`background`（`ImageRef`）、`backgroundSize`（`cover` / `contain` / `auto`，默认 `cover`）、`backgroundPosition`（`center` / 四边 / 四角，默认 `center`）、`backgroundMaxWidth` / `backgroundMaxHeight`（CSS 长度，可选限制大小）、`backgroundOpacity`（0–1）。背景图放在 `aria-hidden` 的装饰层里，纯装饰用途可把 `alt` 写成空串；`backgroundSize="auto"` 映射为 `object-fit: scale-down`，不会放大原图。带背景图时 Hero 叠加主题色渐变遮罩以保证文字对比度。
 - 图片策略：`cover`/`images` 使用 `ImageRef`；本地非 SVG 走 Astro 图片优化；本地 SVG 直通原图；外链走 `<img>`。
+
+## 本地组件调试页
+
+`pnpm dev` 后在浏览器打开 `/dev/components`，可以在同一页查看全部 12 个全站组件的渲染效果。该页由 `src/pages/dev/[slug].astro` 提供，`getStaticPaths` 只在 `import.meta.env.MODE === 'development'` 时返回路径，因此不会进入生产构建、sitemap 或测试构建。它直接按 resolved props 渲染组件，不经过内容契约校验；新增或修改组件后可以用它做本地视觉与交互检查。
 
 ## 组件清单
 
 `Hero`、`Card`、`Badge`、`Gallery`、`Image`、`Link`、`Timeline`、`MemberList`、`CodeBlock`、`CTA`、`Table`、`Tabs`（共 12 个）。
 
-- `Hero`：`{ title, subtitle?, cover?, headingLevel?, actions? }`；全宽 primary 主题色块，标题/副标题/动作/封面；`headingLevel` 默认 1。动作渲染为 `nav[aria-label="页面动作"]`。
+- `Hero`：`{ title, subtitle?, cover?, background?, backgroundSize?, backgroundPosition?, backgroundMaxWidth?, backgroundMaxHeight?, backgroundOpacity?, headingLevel?, actions? }`；全宽 primary 主题色块，标题/副标题/动作/封面，可选图片背景（自适应或限制大小）；`headingLevel` 默认 1。动作渲染为 `nav[aria-label="页面动作"]`。
 - `Card`：`{ title, summary?, cover?, to, meta? }`；海报/索引卡版式，标题为 `<h3>` 链接。
 - `Badge`：`{ text, variant? }`，`variant` 取 `default` / `accent` / `success`；印章式标签。
 - `Gallery`：`{ images, columns? }`；接触印样网格 + 原生 `<dialog>` 灯箱。无 JS 时每张图仍是可点链接（`<a>` 包住 `<Image>`，新标签打开原图）；有 JS 时点击打开灯箱，可用关闭按钮或点击背景关闭，带 `aria-label`。`caption` 保留。

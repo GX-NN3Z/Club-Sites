@@ -88,6 +88,57 @@
   pointer-events: none;
 }
 
+.hero--with-background::before {
+  opacity: 0.45;
+}
+
+.hero--with-background::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--color-primary) 82%, transparent) 0%,
+    color-mix(in srgb, var(--color-primary) 42%, transparent) 50%,
+    color-mix(in srgb, var(--color-primary) 12%, transparent) 100%
+  );
+  content: '';
+  pointer-events: none;
+}
+
+.hero__background {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  display: flex;
+  align-items: var(--hero-bg-align-v, center);
+  justify-content: var(--hero-bg-align-h, center);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.hero__background .image-figure {
+  width: 100%;
+  height: 100%;
+  max-width: var(--hero-bg-max-width, none);
+  max-height: var(--hero-bg-max-height, none);
+  margin: 0;
+}
+
+.hero__background img {
+  width: 100%;
+  height: 100%;
+  object-fit: var(--hero-bg-fit, cover);
+  object-position: var(--hero-bg-position, center);
+  opacity: var(--hero-bg-opacity, 1);
+}
+
+@media (max-width: 720px) {
+  .hero--with-background .hero__background img {
+    opacity: min(var(--hero-bg-opacity, 1), 0.55);
+  }
+}
+
 .hero__inner {
   display: flex;
   flex-wrap: wrap;

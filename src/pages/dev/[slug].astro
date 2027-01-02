@@ -1,0 +1,202 @@
+---
+import BaseLayout from '../../site/layouts/BaseLayout.astro';
+import Badge from '../../site/components/Badge.astro';
+import Card from '../../site/components/Card.astro';
+import CodeBlock from '../../site/components/CodeBlock.astro';
+import CTA from '../../site/components/CTA.astro';
+import Gallery from '../../site/components/Gallery.astro';
+import Hero from '../../site/components/Hero.astro';
+import ImageComponent from '../../site/components/Image.astro';
+import Link from '../../site/components/Link.astro';
+import MemberList from '../../site/components/MemberList.astro';
+import Table from '../../site/components/Table.astro';
+import Tabs from '../../site/components/Tabs.astro';
+import Timeline from '../../site/components/Timeline.astro';
+import iconMeta from '../../site/content/assets/brand/icon.svg';
+import ogMeta from '../../site/content/assets/brand/og.png';
+import ribbonMeta from '../../site/content/assets/brand/hero-ribbon.webp';
+import { loadSite } from '../../lib/load-site';
+import { createLinkResolver } from '../../lib/link-resolver';
+import { resolveTheme } from '../../lib/meta-resolve';
+import { createPathPolicy } from '../../lib/path-policy';
+
+export function getStaticPaths() {
+  if (import.meta.env.MODE !== 'development') return [];
+  return [{ params: { slug: 'components' } }];
+}
+
+const model = await loadSite();
+const urls = createLinkResolver(model, createPathPolicy(import.meta.env.BASE_URL));
+const theme = resolveTheme(model.site);
+const site = {
+  name: model.site.name,
+  description: model.site.description,
+  timezone: model.site.timezone,
+  homeHref: urls.resolve({ to: 'site-index' }),
+  nav: model.site.nav.flatMap((item) => {
+    const href = urls.resolveNav(item.to);
+    return href === undefined ? [] : [{ label: item.label, href }];
+  }),
+  clubs: [],
+  footer: model.site.footer,
+  externalImageHosts: model.site.externalImageHosts,
+};
+const seo = {
+  title: `组件调试 · ${model.site.name}`,
+  description: '本地开发调试页，展示全部全站组件。',
+  noindex: true,
+};
+
+const iconImage = {
+  kind: 'image' as const,
+  src: iconMeta,
+  alt: '站点图标示例',
+  external: false,
+};
+const ogImage = {
+  kind: 'image' as const,
+  src: ogMeta,
+  alt: '站点分享图示例',
+  caption: '示例配图',
+  external: false,
+};
+const avatarImage = {
+  kind: 'image' as const,
+  src: iconMeta,
+  alt: '成员头像示例',
+  external: false,
+};
+const ribbonImage = {
+  kind: 'image' as const,
+  src: ribbonMeta,
+  alt: 'Hero 背景图示例',
+  external: false,
+};
+---
+
+<BaseLayout site={site} seo={seo} theme={theme} noCanonical>
+  <Hero
+    title="组件调试页"
+    subtitle="仅在本地开发模式生成，展示全部 12 个全站组件。"
+    cover={ogImage}
+    actions={[
+      { label: '回到首页', to: urls.resolve({ to: 'site-index' }) },
+      { label: '关于页', to: urls.resolve({ to: 'site-about' }) },
+    ]}
+  />
+
+  <section class="section">
+    <h2>Hero 背景图</h2>
+    <Hero
+      headingLevel={2}
+      title="带背景图的 Hero"
+      subtitle="background、backgroundSize、backgroundPosition、backgroundMaxWidth 与 backgroundOpacity。"
+      background={ribbonImage}
+      backgroundSize="contain"
+      backgroundPosition="right"
+      backgroundMaxWidth="20rem"
+      backgroundOpacity={0.9}
+    />
+  </section>
+
+  <section class="section">
+    <h2>Badge</h2>
+    <p>
+      <Badge text="默认" />
+      <Badge text="强调" variant="accent" />
+      <Badge text="成功" variant="success" />
+    </p>
+  </section>
+
+  <section class="section">
+    <h2>Link</h2>
+    <p>
+      站内链接：<Link to={urls.resolve({ to: 'site-about' })}>回到关于页</Link>
+    </p>
+    <p>
+      外链：<Link to="https://example.com">示例外链</Link>
+    </p>
+  </section>
+
+  <section class="section">
+    <h2>Image</h2>
+    <ImageComponent image={ogImage} caption="Image 组件示例说明" />
+  </section>
+
+  <section class="section">
+    <h2>Gallery</h2>
+    <Gallery images={[ogImage, iconImage]} columns={2} />
+  </section>
+
+  <section class="section">
+    <h2>Card</h2>
+    <Card
+      title="Card 组件"
+      summary="带封面与说明的卡片，标题是链接。"
+      cover={ogImage}
+      to={urls.resolve({ to: 'site-about' })}
+      meta="示例标签"
+    />
+  </section>
+
+  <section class="section">
+    <h2>Timeline</h2>
+    <Timeline
+      items={[
+        { time: '09:00', label: '开始', desc: '时间格式为 HH:mm 时输出 time 元素。' },
+        { time: '14:30', label: '演示', desc: '其他字符串只作为文本展示。' },
+      ]}
+    />
+  </section>
+
+  <section class="section">
+    <h2>MemberList</h2>
+    <MemberList
+      members={[
+        { name: '带头像成员', role: '示例角色', avatar: avatarImage },
+        { name: '无头像成员', role: '显示姓名首字' },
+      ]}
+    />
+  </section>
+
+  <section class="section">
+    <h2>CodeBlock</h2>
+    <CodeBlock
+      code={'const greeting = "你好，社团站";\nconsole.log(greeting);'}
+      language="ts"
+      title="示例代码"
+    />
+  </section>
+
+  <section class="section">
+    <h2>Table</h2>
+    <Table
+      headers={['列 A', '列 B']}
+      rows={[
+        ['活动', '时间与地点'],
+        ['文创', '作品与创作说明'],
+      ]}
+      caption="示例表格"
+    />
+  </section>
+
+  <section class="section">
+    <h2>Tabs</h2>
+    <Tabs
+      tabs={[
+        { label: '第一个标签', content: '没有 JavaScript 时退化为可展开的 details。' },
+        { label: '第二个标签', content: '有 JavaScript 时增强为可访问的 tablist。' },
+      ]}
+    />
+  </section>
+
+  <section class="section">
+    <h2>CTA</h2>
+    <CTA
+      title="CTA 组件"
+      summary="说明文字加一个行动按钮。"
+      label="查看关于页"
+      to={urls.resolve({ to: 'site-about' })}
+    />
+  </section>
+</BaseLayout>

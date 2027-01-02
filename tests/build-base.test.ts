@@ -40,6 +40,11 @@ function runBuild(root: string): void {
     ASTRO_TELEMETRY_DISABLED: '1',
   };
   delete env.BASE_URL;
+  // Vitest exposes DEV/PROD/SSR on `process.env`; a clean production build
+  // must not inherit them or `import.meta.env.DEV` stays true.
+  delete env.DEV;
+  delete env.PROD;
+  delete env.SSR;
   delete env.MODE;
   delete env.SITE_URL;
   try {
@@ -131,6 +136,19 @@ describe('base path build', () => {
     expect(registry).toContain("from '../clubs/robotics/components/Badge.astro'");
   });
 
+  it('prefixes preloaded font subsets with the base', async () => {
+    for (const root of [tempRoot, emptyRoot]) {
+      const home = await readFile(join(root, 'dist/index.html'), 'utf8');
+      expect(home).toContain('<link rel="preload" href="/sub/generated/fonts/');
+      expect(home).toContain("url('/sub/generated/fonts/");
+      const fontUrls = [...home.matchAll(/(?:href="|url\(')([^"']*\.woff2)/g)].map(
+        (match) => match[1],
+      );
+      expect(fontUrls.length).toBeGreaterThan(0);
+      expect(fontUrls.every((url) => url.startsWith('/sub/generated/fonts/'))).toBe(true);
+    }
+  });
+
   it('builds a base-aware 404 page without a canonical link', async () => {
     const notFound = await readFile(join(tempRoot, 'dist/404.html'), 'utf8');
     expect(notFound).toMatch(/<h1[^>]*>这一页没被收进册子<\/h1>/);
@@ -181,7 +199,7 @@ describe('site build without clubs', () => {
     const home = await readFile(join(distRoot, 'index.html'), 'utf8');
     expect(home).toMatch(/<a[^>]*class="site-brand"[^>]*href="\/sub\/"[^>]*>/);
     expect(home).toContain('href="/sub/about"');
-    expect(home).toContain('<h1>社团展示站</h1>');
+    expect(home).toContain('<h1>南宁三中社团站</h1>');
     expect(home).toContain('<link rel="canonical" href="https://example.com/sub/">');
     // The empty state call to action points at the site about page.
     expect(home).toMatch(/<a[^>]*href="\/sub\/about"[^>]*>\s*先了解这个站点\s*<\/a>/);

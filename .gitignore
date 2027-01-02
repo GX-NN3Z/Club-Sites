@@ -148,6 +148,10 @@ vite.config.ts.timestamp-*
 # Astro generated types
 .astro/
 
+# Generated webfont subsets (rebuilt by the Astro config integration)
+public/generated/
+src/generated/fonts/
+
 # Rspress build output (https://rspress.dev/guide/basic/deploy)
 doc_build/
 

@@ -11,6 +11,30 @@ export const componentContentSchemas = {
     title: z.string().min(1),
     subtitle: z.string().optional(),
     cover: imageRefSchema.optional(),
+    background: imageRefSchema.optional(),
+    backgroundSize: z.enum(['cover', 'contain', 'auto']).optional(),
+    backgroundPosition: z
+      .enum([
+        'center',
+        'top',
+        'bottom',
+        'left',
+        'right',
+        'top left',
+        'top right',
+        'bottom left',
+        'bottom right',
+      ])
+      .optional(),
+    backgroundMaxWidth: z
+      .string()
+      .regex(/^(?:0|\d+(?:\.\d+)?(?:px|rem|em|%|vw|vh|vmin|vmax|ch|ex))$/)
+      .optional(),
+    backgroundMaxHeight: z
+      .string()
+      .regex(/^(?:0|\d+(?:\.\d+)?(?:px|rem|em|%|vw|vh|vmin|vmax|ch|ex))$/)
+      .optional(),
+    backgroundOpacity: z.number().min(0).max(1).optional(),
     headingLevel: z.union([z.literal(1), z.literal(2)]).optional(),
     actions: z
       .array(
