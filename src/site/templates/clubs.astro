@@ -25,7 +25,14 @@ const aboutHref = urls.resolve({ to: 'site-about' });
       <ul class="club-list" aria-label="全部社团">
         {data.clubs.map((club) => (
           <li class="club-list__item">
-            <ClubCard name={club.name} intro={club.intro} logo={club.logo} to={club.to} />
+            <ClubCard
+              name={club.name}
+              intro={club.intro}
+              logo={club.logo}
+              meta={club.typeCounts.map((item) => `${item.label} ${item.count}`)}
+              action={{ label: '进入社团', to: club.to }}
+              to={club.to}
+            />
           </li>
         ))}
       </ul>
@@ -39,6 +46,7 @@ const aboutHref = urls.resolve({ to: 'site-about' });
   .clubs-body {
     display: grid;
     gap: clamp(1.5rem, 3vw, 2.5rem);
+    width: min(100%, 58rem);
   }
 
   .club-list {

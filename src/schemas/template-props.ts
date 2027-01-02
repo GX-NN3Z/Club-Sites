@@ -89,7 +89,14 @@ export type ClubSummary = {
   logo?: ResolvedImage;
   defaultCover?: ResolvedImage;
   theme: ResolvedTheme;
+  typeCounts: ClubTypeCount[];
   to: LinkTarget;
+};
+
+export type ClubTypeCount = {
+  type: EntryType;
+  label: string;
+  count: number;
 };
 
 export type SiteTypeClub = {

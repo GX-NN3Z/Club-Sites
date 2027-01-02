@@ -172,7 +172,7 @@ describe('validateMdx', () => {
         '<CodeBlock code="const x = 1;" language="ts" title="示例" />',
         '<Table headers={["列"]} rows={[["值"]]} caption="表格" />',
         '<Tabs tabs={[{ label: "第一页", content: "内容" }]} />',
-        '<ClubCard name="机器人社" intro="简介" logo={{ src: "site:logo.svg", alt: "社团 logo" }} to={{ to: "club-index", club: "robotics" }} />',
+        '<ClubCard name="机器人社" intro="简介" logo={{ src: "site:logo.svg", alt: "社团 logo" }} meta={["活动 1"]} action={{ label: "进入社团", to: { to: "club-index", club: "robotics" } }} to={{ to: "club-index", club: "robotics" }} />',
       ].join('\n'),
       { filePath: 'components.mdx' },
     );
@@ -182,7 +182,7 @@ describe('validateMdx', () => {
 
   it('validates ClubCard literal props', () => {
     const valid = validateMdx(
-      '<ClubCard name="机器人社" intro="简介" to={{ to: "site-clubs" }} />',
+      '<ClubCard name="机器人社" intro="简介" meta={["活动 1", "文创 2"]} action={{ label: "进入社团", to: { to: "site-clubs" } }} to={{ to: "site-clubs" }} />',
       { filePath: 'club-card.mdx' },
     );
     expect(valid.diagnostics).toEqual([]);

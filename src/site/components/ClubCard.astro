@@ -3,7 +3,9 @@ import Image from './Image.astro';
 import type { ResolvedClubCardProps } from '../../schemas/component-props';
 
 type Props = ResolvedClubCardProps;
-const { name, intro, logo, to } = Astro.props;
+const { name, intro, logo, meta, action, to } = Astro.props;
+const chips = meta ?? [];
+const hasMeta = chips.length > 0;
 ---
 
 <article class="club-card">
@@ -21,5 +23,21 @@ const { name, intro, logo, to } = Astro.props;
       <a href={to}>{name}</a>
     </h2>
     <p class="club-card__intro">{intro}</p>
+    {(hasMeta || action) && (
+      <div class="club-card__footer">
+        {hasMeta && (
+          <ul class="club-card__meta">
+            {chips.map((item) => (
+              <li class="club-card__chip">{item}</li>
+            ))}
+          </ul>
+        )}
+        {action && (
+          <a class="club-card__action" href={action.to} aria-label={`${action.label}：${name}`}>
+            {action.label}
+          </a>
+        )}
+      </div>
+    )}
   </div>
 </article>

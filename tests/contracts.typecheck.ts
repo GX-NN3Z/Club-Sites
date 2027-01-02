@@ -5,6 +5,7 @@ import type { ResolvedImage } from '../src/schemas/assets';
 import type { ComponentResolvedContracts } from '../src/schemas/component-props';
 import type {
   ClubSummary,
+  ClubTypeCount,
   ContentHeading,
   EntrySummary,
   PageContext,
@@ -72,7 +73,14 @@ export type SiteClubsDataShape = Assert<
 export type ClubCardResolvedContract = Assert<
   Compatible<
     ComponentResolvedContracts['ClubCard'],
-    { name: string; intro: string; logo?: ResolvedImage; to: string }
+    {
+      name: string;
+      intro: string;
+      logo?: ResolvedImage;
+      meta?: string[];
+      action?: { label: string; to: string };
+      to: string;
+    }
   >
 >;
 
@@ -94,6 +102,10 @@ export type ClubSummaryCompleteTheme = Assert<
     ClubSummary['theme'],
     Record<'primary' | 'accent' | 'background' | 'surface' | 'text' | 'muted', string>
   >
+>;
+
+export type ClubSummaryTypeCounts = Assert<
+  Compatible<ClubTypeCount, { type: EntryType; label: string; count: number }>
 >;
 
 // MDX page contexts must always carry a headings array, including when the

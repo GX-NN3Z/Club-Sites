@@ -62,7 +62,7 @@ const actions = [
 
 - 站点 index：`data.clubs`、`data.upcoming`、`data.recentPast`、`data.byType`；`content` 是站点页 MDX（可选）；`headings` 为正文标题数组。
 - 站点 about：`content` 必填（preflight 保证站点页存在）；`headings` 为正文标题数组。
-- 站点 clubs：`data` 为 `SiteClubsData = { title, summary?, clubs: ClubSummary[] }`；`clubs` 是全部社团（模型顺序 `meta.order` 再 slug）；`content` 可选（`clubs.mdx` 正文存在时渲染在列表之前作导语）；`headings` 为正文标题数组。`clubs` 站点页必须存在，模板用 `data.title` 作 h1、`data.summary` 作副标题。
+- 站点 clubs：`data` 为 `SiteClubsData = { title, summary?, clubs: ClubSummary[] }`；`clubs` 是全部社团（模型顺序 `meta.order` 再 slug），每个 `ClubSummary` 带 `theme` 与 `typeCounts`（各内容类型的已发布条目数）；`content` 可选（`clubs.mdx` 正文存在时渲染在列表之前作导语）；`headings` 为正文标题数组。`clubs` 站点页必须存在，模板用 `data.title` 作 h1、`data.summary` 作副标题。
 - 404：`kind: 'not-found'`，使用 `NotFoundProps`，无 `club` 与正文；`seo` 固定 `noindex`，布局不输出 canonical，页面输出 `dist/404.html` 且不进入 sitemap。
 - 社团 index：`data.featured`、`data.latest`、`data.byType`。
 - 社团 about：`club`、`data.members`、`data.links`，`content?` 为可选富文本正文（来自 `clubs/{club}/content/pages/about.(md|mdx)`）；无该文件时 `content` 为 `undefined`，模板仍渲染 `<h2>关于 {club.name}</h2>`、简介、成员、关联链接；`headings` 仍为数组（无正文时为空）。
@@ -70,7 +70,7 @@ const actions = [
 - 条目详情：`entry` + 可选 `content` + `headings` + `media`；gallery 没有正文（`headings` 为空数组），`workshop`（文创）是 MDX 作品集。
 - 列表的 `EntrySummary.cover` 已由装配层解析为 `ResolvedImage`；模板可直接传给 `Card`/`Hero`。条目详情仍可传原始 `ImageRef`，由绑定组件解析。
 - `EntrySummary` 还带 `club`、`clubName`、`authors?`；`startAt` 保留原始值，`startAtLabel` 是已按站点时区格式化的展示文案（仅 timed 条目）；`authors` 用于作者展示。
-- `SiteView.clubs` 是 `{ label, href }[]` 的社团目录（按模型顺序），`SiteHeader`/`SiteFooter`/404 可使用；`SiteView.clubsHref` 是社团列表页 `/clubs` 的已解析链接，供不拿 `urls` 的布局（如 `SiteFooter`）使用；首页 `ClubWall` 标题旁的“全部社团”和 404/页脚的社团目录都指向该链接。`ClubSummary.theme` 可用于社团卡片主题色（`ClubCard` 本身不接收主题色，`/clubs` 使用统一站点主色）。
+- `SiteView.clubs` 是 `{ label, href }[]` 的社团目录（按模型顺序），`SiteHeader`/`SiteFooter`/404 可使用；`SiteView.clubsHref` 是社团列表页 `/clubs` 的已解析链接，供不拿 `urls` 的布局（如 `SiteFooter`）使用；首页 `ClubWall` 标题旁的“全部社团”和 404/页脚的社团目录都指向该链接。`ClubSummary.theme` 可用于社团卡片主题色（`ClubCard` 本身不接收主题色，`/clubs` 使用统一站点主色）；`ClubSummary.typeCounts` 提供列表卡的只读数据 chips 数据。
 - `SiteIndexData.byType` 是 `{ type, meta, clubs }[]`（`clubs` 为 `{ label, href, logo? }[]`），`href` 指向该社团现有的 `type-list`，只包含有已发布条目的社团；首页的 `TypeDirectory` 用它渲染“按类型找社团”。
 - 类型列表的 `data.meta.intro` 用作 Hero 副标题（空串时模板回退 `data.meta.listIntro`），`data.meta.listIntro` 同时用作列表说明；SEO description 由装配层生成为 `{club.name}：{meta.intro || meta.listIntro}`（空串视为缺失；两者都缺省时回退到社团/站点默认 description）。
 - 导航：`site.nav` 与 `club.nav` 已由装配层解析成 `{ label, href }`；指向没有已发布条目的 `(club, type)` 的 `type-list` 项会被自动省略，模板只需遍历，不要再自行解析或补链接。

@@ -112,7 +112,7 @@ seo:
 - 字段：`title`、`summary?`、`cover?`、`tags?`、`order?`、`slug?`、`theme?`、`seo?`。
 - 原来的 `description` 已移除，写 `description` 会报 `SCHEMA`；改用 `summary`。`summary` 作为 SEO description 的回退（`seo.description` 优先）。
 - 路由固定为 `/`、`/about` 与 `/clubs`；`slug` 只校验格式，不改变路由（非法时同样报 `SLUG`）。
-- `clubs` 站点页必须存在；模板用它的 `title` 作 h1、`summary` 作副标题，正文可选（存在时渲染在社团列表之前作导语）。列表列出全部社团、按模型顺序（`meta.order` 再 slug），零社团时仍生成页面并显示“社团正在陆续入驻。”空状态。
+- `clubs` 站点页必须存在；模板用它的 `title` 作 h1、`summary` 作副标题，正文可选（存在时渲染在社团列表之前作导语）。列表列出全部社团、按模型顺序（`meta.order` 再 slug）；每张卡显示社团 logo、名称、简介、各内容类型的已发布数量 chips 与“进入社团”按钮；零社团时仍生成页面并显示“社团正在陆续入驻。”空状态。
 - `cover` 按站点共享层校验：使用 `site:` 前缀或 `https://` 外链；裸名会报 `ASSET_BARE_REF_SCOPE`。仓库当前的 `index` 与 `about` 两个站点页引用 `site:shared/site-cover.png`（作为该共享图片的 2 个内容引用方）；`clubs` 页不引用 cover。站点页模板不渲染 `cover`，只做校验与内容引用计数。
 - `tags`/`order` 作为公共契约字段接受；当前站点页模板不渲染 `cover`/`tags`/`order`。
 - 站点页不能写 `club`/`type`（`SITE_PAGE_FORBIDDEN_FIELD`）；`kind`/`page` 由路径决定，写错值会报 `SITE_PAGE_KIND`/`SITE_PAGE_PAGE`。
@@ -151,7 +151,7 @@ summary: 社团的简短介绍：我们一起做作品，也把作品带进社�
 
 - 标准 Markdown/GFM：表格、任务列表、删除线、autolink（裸 URL 自动成链接）与脚注（`[^id]` + `[^id]: ...`）。
 - 外部 Markdown 链接（inline 形式，如 `[文字](https://example.com)`）。
-- 注入组件：`<Image>`、`<Gallery>`、`<Link>`、`<Badge>`、`<ClubCard>` 等（以组件指南为准）。`<ClubCard>` 需要字面量 `name`/`intro`/`logo?`/`to`；`<Link to={{ to: 'site-clubs' }}>` 可以跳到社团列表页。
+- 注入组件：`<Image>`、`<Gallery>`、`<Link>`、`<Badge>`、`<ClubCard>` 等（以组件指南为准）。`<ClubCard>` 需要字面量 `name`/`intro`/`logo?`/`to`，可选 `meta`（只读数据字符串数组）与 `action`（`{ label, to }` 按钮）；`<Link to={{ to: 'site-clubs' }}>` 可以跳到社团列表页。
 - 字面量 props：字符串、数字、布尔、数组、对象。
 - 正文标题从 `##` 开始，按层级逐步嵌套（`##` → `###` → `####`，可回到较高级别），不能跳级；页面唯一的 `<h1>` 由模板提供。
 - 活动详情会把正文中的 `##`/`###` 标题列在右侧「本页目录」中；写清楚小节标题有助于读者导航。

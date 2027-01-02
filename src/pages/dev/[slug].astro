@@ -145,13 +145,15 @@ const ribbonImage = {
     <h2>ClubCard</h2>
     <ClubCard
       name="示例社团"
-      intro="社团卡片示例：左侧图标，右侧社团名称与简介。"
+      intro="社团卡片示例：左侧社团图标，右侧名称、简介与可选数据。"
       logo={iconImage}
+      meta={['活动 1', '文创 2', '图库 1']}
+      action={{ label: '进入社团', to: urls.resolve({ to: 'site-clubs' }) }}
       to={urls.resolve({ to: 'site-clubs' })}
     />
     <ClubCard
       name="另一个示例"
-      intro="没有图标时，左侧会显示社团名称的首字。"
+      intro="没有图标时，左侧会显示社团名称的首字；数据与按钮是可选的。"
       to={urls.resolve({ to: 'site-clubs' })}
     />
   </section>

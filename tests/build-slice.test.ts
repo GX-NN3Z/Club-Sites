@@ -489,6 +489,17 @@ describe('vertical slice build', () => {
     // robotics has a shared logo; photography falls back to a monogram.
     expect(html).toContain('club-card__monogram');
     expect(html).toContain('club-card__mark');
+    // Published entry counts become read-only data chips; drafts are excluded.
+    expect(html).toContain('club-card__chip');
+    expect(html).toContain('活动 2');
+    expect(html).toContain('文创 1');
+    expect(html).toContain('图库 1');
+    expect(html).toContain('活动 1');
+    // Each card has a real link to the club; the card itself is not a link.
+    expect(html).toContain('club-card__action');
+    expect(html).toContain('进入社团');
+    expect(html).toContain('aria-label="进入社团：机器人社"');
+    expect(html).toContain('aria-label="进入社团：摄影社"');
     // The optional MDX body is absent from the real page, so no prose wrapper
     // should introduce an empty intro block before the list.
     expect(html).not.toContain('class="prose"');

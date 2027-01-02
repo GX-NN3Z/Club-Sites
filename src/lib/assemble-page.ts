@@ -562,6 +562,13 @@ function buildSiteIndexData(
 }
 
 function buildClubSummaries(model: SiteModel): ClubSummary[] {
+  const countsByClubType = new Map<string, number>();
+  for (const entry of model.entries) {
+    if (entry.example) continue;
+    const key = `${entry.club}|${entry.type}`;
+    countsByClubType.set(key, (countsByClubType.get(key) ?? 0) + 1);
+  }
+
   return model.clubs.map((club) => ({
     slug: club.slug,
     name: club.meta.name,
@@ -569,6 +576,10 @@ function buildClubSummaries(model: SiteModel): ClubSummary[] {
     logo: resolveClubImage(model, club, club.logo),
     defaultCover: resolveClubImage(model, club, club.defaultCover),
     theme: resolveTheme(model.site, club.meta),
+    typeCounts: TYPE_KEYS.flatMap((type) => {
+      const count = countsByClubType.get(`${club.slug}|${type}`) ?? 0;
+      return count > 0 ? [{ type, label: model.types[type].label, count }] : [];
+    }),
     to: { to: 'club-index', club: club.slug },
   }));
 }

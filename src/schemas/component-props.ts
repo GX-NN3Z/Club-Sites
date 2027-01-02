@@ -56,6 +56,13 @@ export const componentContentSchemas = {
     name: z.string().min(1),
     intro: z.string().min(1),
     logo: imageRefSchema.optional(),
+    meta: z.array(z.string().min(1)).optional(),
+    action: z
+      .strictObject({
+        label: z.string().min(1),
+        to: linkTargetSchema,
+      })
+      .optional(),
     to: linkTargetSchema,
   }),
   Badge: z.strictObject({

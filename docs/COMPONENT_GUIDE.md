@@ -53,7 +53,7 @@
 
 - `Hero`：`{ title, subtitle?, cover?, background?, backgroundSize?, backgroundPosition?, backgroundMaxWidth?, backgroundMaxHeight?, backgroundOpacity?, headingLevel?, actions? }`；全宽 primary 主题色块，标题/副标题/动作/封面，可选图片背景（自适应或限制大小）；`headingLevel` 默认 1。动作渲染为 `nav[aria-label="页面动作"]`。
 - `Card`：`{ title, summary?, cover?, to, meta? }`；海报/索引卡版式，标题为 `<h3>` 链接。
-- `ClubCard`：`{ name, intro, logo?, to }`；左侧社团 logo 印章（无 logo 用名称首字），右侧 `h2` 社团名 + 简介，整卡可点（标题链接拉伸覆盖整卡）。不接收社团主题色，使用当前页面主题；适合社团列表页，也可在 MDX 中手写字面量 props 使用。
+- `ClubCard`：`{ name, intro, logo?, meta?, action?, to }`；左侧直接显示社团 logo（宽度随图形自适应、限制高度；无 logo 用名称首字），右侧 `h2` 社团名 + 简介 + 可选只读数据 chips（`meta`）与可选按钮（`action: { label, to }`）。社团名与按钮可点，卡片其余区域不整体可点；不接收社团主题色，使用当前页面主题。适合社团列表页，也可在 MDX 中手写字面量 props 使用。
 - `Badge`：`{ text, variant? }`，`variant` 取 `default` / `accent` / `success`；印章式标签。
 - `Gallery`：`{ images, columns? }`；接触印样网格 + 原生 `<dialog>` 灯箱。无 JS 时每张图仍是可点链接（`<a>` 包住 `<Image>`，新标签打开原图）；有 JS 时点击打开灯箱，可用关闭按钮或点击背景关闭，带 `aria-label`。`caption` 保留。
 - `Image`：`{ src, alt, caption?, width?, height? }`；`<figure>` + 可选 `figcaption`。

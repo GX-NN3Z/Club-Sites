@@ -136,6 +136,9 @@ describe('assemblePage', () => {
     expect(emptyContext.data.title).toBe('社团');
     expect(emptyContext.data.summary).toBe('全部社团');
     expect(emptyContext.data.clubs.map((club) => club.name)).toEqual(['机器人社']);
+    expect(emptyContext.data.clubs[0].typeCounts).toEqual([
+      { type: 'activity', label: '活动', count: 1 },
+    ]);
     expect(emptyContext.content).toBeUndefined();
     expect(emptyContext.headings).toEqual([]);
     expect(emptyContext.seo.title).toBe('社团 · 社团展示站');
