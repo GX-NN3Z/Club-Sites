@@ -2,6 +2,7 @@
 import BaseLayout from '../../site/layouts/BaseLayout.astro';
 import Badge from '../../site/components/Badge.astro';
 import Card from '../../site/components/Card.astro';
+import ClubCard from '../../site/components/ClubCard.astro';
 import CodeBlock from '../../site/components/CodeBlock.astro';
 import CTA from '../../site/components/CTA.astro';
 import Gallery from '../../site/components/Gallery.astro';
@@ -33,6 +34,7 @@ const site = {
   description: model.site.description,
   timezone: model.site.timezone,
   homeHref: urls.resolve({ to: 'site-index' }),
+  clubsHref: urls.resolve({ to: 'site-clubs' }),
   nav: model.site.nav.flatMap((item) => {
     const href = urls.resolveNav(item.to);
     return href === undefined ? [] : [{ label: item.label, href }];
@@ -77,7 +79,7 @@ const ribbonImage = {
 <BaseLayout site={site} seo={seo} theme={theme} noCanonical>
   <Hero
     title="组件调试页"
-    subtitle="仅在本地开发模式生成，展示全部 12 个全站组件。"
+    subtitle="仅在本地开发模式生成，展示全部 13 个全站组件。"
     cover={ogImage}
     actions={[
       { label: '回到首页', to: urls.resolve({ to: 'site-index' }) },
@@ -136,6 +138,23 @@ const ribbonImage = {
       cover={ogImage}
       to={urls.resolve({ to: 'site-about' })}
       meta="示例标签"
+    />
+  </section>
+
+  <section class="section">
+    <h2>ClubCard</h2>
+    <ClubCard
+      name="示例社团"
+      intro="社团卡片示例：左侧社团图标，右侧名称、简介与可选数据。"
+      logo={iconImage}
+      meta={['活动 1', '文创 2', '图库 1']}
+      action={{ label: '进入社团', to: urls.resolve({ to: 'site-clubs' }) }}
+      to={urls.resolve({ to: 'site-clubs' })}
+    />
+    <ClubCard
+      name="另一个示例"
+      intro="没有图标时，左侧会显示社团名称的首字；数据与按钮是可选的。"
+      to={urls.resolve({ to: 'site-clubs' })}
     />
   </section>
 

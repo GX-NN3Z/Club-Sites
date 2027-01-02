@@ -13,8 +13,8 @@
 - **没有跨层回退**。裸名只查条目私有；共享必须写前缀。
 - 图库图片也在条目私有层：`assets/entries/{gallery-id}/`。
 - 同一逻辑名只在同一层内查找；不要靠“就近命中”猜路径。
-- 条目 id 在社团内唯一（跨 type 同名会报 `ENTRY_ID_COLLISION`），所以 `assets/entries/{id}/` 归该社团的唯一 id 所有；目录名使用 id（保留大小写，可叫 `sitemap.xml`/`robots.txt`/`404`/`index.html`/`404.html` 等，条目名不受保留字限制），不使用 slug。社团目录名（club slug）不能是 `about`、`404`、`index.html`、`404.html`、`sitemap.xml`、`robots.txt`（`index` 允许），type URL 段不能是 `about`、`index`、`404`、`index.html`、`404.html`、`sitemap.xml`、`robots.txt`。
-- 站点共享层当前预置 `site/content/assets/brand/`（`icon.svg`、`og.png`）与 `shared/`（`site-cover.png`）；两个站点页的 `cover` 都引用 `site:shared/site-cover.png`，因此该图片有 2 个内容引用方、不触发 `SHARED_UNUSED`/`SHARED_SINGLE_REF` 警告（`cover` 只校验，不渲染）。
+- 条目 id 在社团内唯一（跨 type 同名会报 `ENTRY_ID_COLLISION`），所以 `assets/entries/{id}/` 归该社团的唯一 id 所有；目录名使用 id（保留大小写，可叫 `sitemap.xml`/`robots.txt`/`404`/`index.html`/`404.html` 等，条目名不受保留字限制），不使用 slug。社团目录名（club slug）不能是 `about`、`clubs`、`404`、`index.html`、`404.html`、`sitemap.xml`、`robots.txt`（`index` 允许），type URL 段不能是 `about`、`index`、`404`、`index.html`、`404.html`、`sitemap.xml`、`robots.txt`。
+- 站点共享层当前预置 `site/content/assets/brand/`（`icon.svg`、`og.png`）与 `shared/`（`site-cover.png`）；`index` 与 `about` 两个站点页的 `cover` 都引用 `site:shared/site-cover.png`，因此该图片有 2 个内容引用方、不触发 `SHARED_UNUSED`/`SHARED_SINGLE_REF` 警告（`cover` 只校验，不渲染）；`clubs` 站点页不引用 cover。
 - 当前仓库**没有 `src/clubs/`**；演示社团的资源（含 `_examples`、`_archive` 的资源）在 `tests/fixtures/site/clubs/` 下，只被测试夹具使用，不进入站点构建。
 - 社团 about 富文本页（`clubs/{club}/content/pages/about.(md|mdx)`）的 `cover`、正文 `<Image>` 与 `seo.ogImage` 使用 club scope：只能写 `club:`、`site:` 或 `https://` 外链，裸名不允许（报 `ASSET_BARE_REF_SCOPE`）；真实页面均计入共享内容引用方，`clubs/{club}/content/_examples/pages/about.*` 不计。
 

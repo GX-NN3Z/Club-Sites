@@ -58,6 +58,7 @@ describe('generateRegistry', () => {
     const output = await readFile(first.generatedPath, 'utf8');
     expect(output).toContain('club_workshop');
     expect(output).toContain('club_workshop_index');
+    expect(output).toContain('"clubs":');
     expect(output).toContain('not_found');
     expect((await generateRegistry(root)).changed).toBe(false);
   });
@@ -93,6 +94,12 @@ describe('generateRegistry', () => {
     const root = await makeRoot();
     await mkdir(join(root, 'src/clubs/robotics/templates'), { recursive: true });
     await writeFile(join(root, 'src/clubs/robotics/templates/index.astro'), '<div />');
+    await expect(generateRegistry(root)).rejects.toThrow('不能覆盖站点模板');
+  });
+
+  it('rejects a club override of the clubs list template', async () => {
+    const root = await makeRoot();
+    await addClubFiles(root, 'robotics', { template: 'clubs' });
     await expect(generateRegistry(root)).rejects.toThrow('不能覆盖站点模板');
   });
 

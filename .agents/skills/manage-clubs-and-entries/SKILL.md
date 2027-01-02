@@ -24,7 +24,7 @@ whenToUse: 用户要新增或移除社团、编辑社团 meta.yaml/共享资源�
 
 社团由目录发现，**不需要在 `types.yaml` 或其它中心文件登记 type**；站点首页会自动列出 `src/clubs/*` 中的社团（按 `meta.order` 升序、slug 次序）。步骤：
 
-1. **确认 slug 与元信息**：slug 就是目录名，必须是规范化小写 slug；不能是 `about`、`404`、`index.html`、`404.html`、`sitemap.xml`、`robots.txt`（`index` 允许）。目录名不是规范化小写会报 `CLUB_SLUG_NOT_NORMALIZED`，非法/保留字会报 `CLUB_SLUG`/`CLUB_SLUG_RESERVED`。`meta.yaml` 不写 slug。
+1. **确认 slug 与元信息**：slug 就是目录名，必须是规范化小写 slug；不能是 `about`、`clubs`、`404`、`index.html`、`404.html`、`sitemap.xml`、`robots.txt`（`index` 允许）。目录名不是规范化小写会报 `CLUB_SLUG_NOT_NORMALIZED`，非法/保留字会报 `CLUB_SLUG`/`CLUB_SLUG_RESERVED`。`meta.yaml` 不写 slug。
 2. **创建 `src/clubs/<slug>/meta.yaml`**，至少包含：
    ```yaml
    name: 社团名称

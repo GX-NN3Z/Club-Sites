@@ -120,4 +120,29 @@ describe('bindComponents', () => {
     await renderBound(bound.Badge as any, { text: '社团', variant: 'accent' });
     expect(captured.Badge).toEqual({ text: '社团', variant: 'accent' });
   });
+
+  it('resolves ClubCard logo and link props before calling the pure component', async () => {
+    const { bound, captured } = makeBound();
+    await renderBound(bound.ClubCard as any, {
+      name: '机器人社',
+      intro: '我们一起做机器人。',
+      logo: { src: 'club:logo.svg', alt: '机器人社 logo' },
+      meta: ['活动 1', '文创 2'],
+      action: { label: '进入社团', to: { to: 'club-index', club: 'robotics' } },
+      to: { to: 'club-index', club: 'robotics' },
+    });
+    expect(captured.ClubCard.name).toBe('机器人社');
+    expect(captured.ClubCard.intro).toBe('我们一起做机器人。');
+    expect(captured.ClubCard.logo).toMatchObject({
+      kind: 'image',
+      src: 'resolved:club:logo.svg',
+      alt: '机器人社 logo',
+    });
+    expect(captured.ClubCard.meta).toEqual(['活动 1', '文创 2']);
+    expect(captured.ClubCard.action).toEqual({
+      label: '进入社团',
+      to: '/resolved/club-index',
+    });
+    expect(captured.ClubCard.to).toBe('/resolved/club-index');
+  });
 });

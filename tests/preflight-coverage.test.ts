@@ -10,9 +10,7 @@ describe('preflight validates MDX body references', () => {
     const input = makeSiteInput();
     input.contents[0].body = '<Image src="missing.png" alt="x" />';
 
-    const error = analyzeSite(input).diagnostics.find(
-      (item) => item.code === 'ASSET_NOT_FOUND',
-    );
+    const error = analyzeSite(input).diagnostics.find((item) => item.code === 'ASSET_NOT_FOUND');
     expect(error?.file).toBe(ENTRY_FILE);
     expect(error?.field).toBe('body');
     expect(error?.ref).toBe('missing.png');
@@ -20,12 +18,9 @@ describe('preflight validates MDX body references', () => {
 
   it('reports an MDX body Link whose entry target does not exist', () => {
     const input = makeSiteInput();
-    input.contents[0].body =
-      "<Link to={{ to: 'entry', type: 'activity', id: 'missing' }}>x</Link>";
+    input.contents[0].body = "<Link to={{ to: 'entry', type: 'activity', id: 'missing' }}>x</Link>";
 
-    const error = analyzeSite(input).diagnostics.find(
-      (item) => item.code === 'LINK_TARGET',
-    );
+    const error = analyzeSite(input).diagnostics.find((item) => item.code === 'LINK_TARGET');
     expect(error?.file).toBe(ENTRY_FILE);
     expect(error?.field).toBe('body');
     expect(error?.message).toContain('missing');
@@ -65,9 +60,7 @@ describe('preflight asset and time policy', () => {
       cover: { src: 'cover.png', alt: '超大封面' },
     });
 
-    const error = analyzeSite(input).diagnostics.find(
-      (item) => item.code === 'IMAGE_SIZE',
-    );
+    const error = analyzeSite(input).diagnostics.find((item) => item.code === 'IMAGE_SIZE');
     expect(error?.file).toBe(ENTRY_FILE);
     expect(error?.field).toBe('cover');
     expect(error?.ref).toBe('cover.png');
@@ -77,16 +70,14 @@ describe('preflight asset and time policy', () => {
     const input = makeSiteInput();
     (input.siteMetaRaw as Record<string, unknown>).timezone = 'Not/AZone';
 
-    const error = analyzeSite(input).diagnostics.find(
-      (item) => item.code === 'TIMEZONE',
-    );
+    const error = analyzeSite(input).diagnostics.find((item) => item.code === 'TIMEZONE');
     expect(error?.file).toBe('src/site/content/meta.yaml');
     expect(error?.field).toBe('timezone');
   });
 });
 
 describe('site pages', () => {
-  it('accepts .md site pages for index and about', () => {
+  it('accepts .md site pages for index, about and clubs', () => {
     const input = makeSiteInput();
     for (const content of input.contents) {
       if (content.kind === 'site-page') {
@@ -96,9 +87,9 @@ describe('site pages', () => {
 
     const { model, diagnostics } = analyzeSite(input);
     expect(diagnostics.filter((item) => item.severity === 'error')).toEqual([]);
-    expect(model.pages).toHaveLength(2);
-    expect(model.pages.map((page) => page.page).sort()).toEqual(['about', 'index']);
+    expect(model.pages).toHaveLength(3);
+    expect(model.pages.map((page) => page.page).sort()).toEqual(['about', 'clubs', 'index']);
     expect(model.pages.every((page) => page.filePath.endsWith('.md'))).toBe(true);
-    expect(model.routes.filter((route) => route.kind === 'site')).toHaveLength(2);
+    expect(model.routes.filter((route) => route.kind === 'site')).toHaveLength(3);
   });
 });

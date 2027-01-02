@@ -6,6 +6,7 @@ const typeEnum = z.enum(TYPE_KEYS);
 export const linkTargetSchema = z.discriminatedUnion('to', [
   z.strictObject({ to: z.literal('site-index') }),
   z.strictObject({ to: z.literal('site-about') }),
+  z.strictObject({ to: z.literal('site-clubs') }),
   z.strictObject({ to: z.literal('club-index'), club: z.string().optional() }),
   z.strictObject({ to: z.literal('club-about'), club: z.string().optional() }),
   z.strictObject({ to: z.literal('type-list'), type: typeEnum, club: z.string().optional() }),

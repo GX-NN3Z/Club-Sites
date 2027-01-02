@@ -21,9 +21,12 @@ describe('link resolver', () => {
   it('resolves site, club, type-list and entry targets', () => {
     expect(resolve({ to: 'site-index' })).toBe('/');
     expect(resolve({ to: 'site-about' })).toBe('/about');
+    expect(resolve({ to: 'site-clubs' })).toBe('/clubs');
     expect(resolve({ to: 'club-index', club: 'robotics' })).toBe('/robotics');
     expect(resolve({ to: 'type-list', type: 'activity' }, 'robotics')).toBe('/robotics/activity');
-    expect(resolve({ to: 'entry', type: 'activity', id: 'open-day' }, 'robotics')).toBe('/robotics/activity/open-day');
+    expect(resolve({ to: 'entry', type: 'activity', id: 'open-day' }, 'robotics')).toBe(
+      '/robotics/activity/open-day',
+    );
     expect(resolve({ to: 'entry', type: 'gallery', id: 'robot-gallery' }, 'robotics')).toBe(
       '/robotics/gallery/%E5%9B%BE%E9%9B%86',
     );
@@ -37,7 +40,9 @@ describe('link resolver', () => {
   });
 
   it('allows external links and rejects unsupported protocols', () => {
-    expect(resolve({ to: 'external', href: 'https://example.com/a' })).toBe('https://example.com/a');
+    expect(resolve({ to: 'external', href: 'https://example.com/a' })).toBe(
+      'https://example.com/a',
+    );
     expect(resolve({ to: 'external', href: 'mailto:a@example.com' })).toBe('mailto:a@example.com');
     expect(() => resolve({ to: 'external', href: 'javascript:alert(1)' })).toThrow();
   });

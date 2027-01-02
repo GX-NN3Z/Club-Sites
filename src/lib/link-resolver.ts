@@ -33,6 +33,8 @@ export function resolveLinkTarget(
       return policy.siteIndex();
     case 'site-about':
       return policy.siteAbout();
+    case 'site-clubs':
+      return policy.siteClubs();
     case 'external': {
       let url: URL;
       try {
@@ -66,8 +68,7 @@ export function resolveLinkTarget(
     case 'entry': {
       const club = assertClub(model, target.club ?? currentClub);
       const entry = model.entries.find(
-        (item) =>
-          item.club === club && item.type === target.type && item.id === target.id,
+        (item) => item.club === club && item.type === target.type && item.id === target.id,
       );
       if (!entry) {
         throw new LinkResolutionError(

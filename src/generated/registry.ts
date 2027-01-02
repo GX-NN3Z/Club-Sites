@@ -13,11 +13,13 @@ import T_club_gallery_index from '../site/templates/club_gallery_index.astro';
 import T_club_index from '../site/templates/club_index.astro';
 import T_club_workshop from '../site/templates/club_workshop.astro';
 import T_club_workshop_index from '../site/templates/club_workshop_index.astro';
+import T_clubs from '../site/templates/clubs.astro';
 import T_index from '../site/templates/index.astro';
 import T_not_found from '../site/templates/not_found.astro';
 import C_Badge from '../site/components/Badge.astro';
 import C_CTA from '../site/components/CTA.astro';
 import C_Card from '../site/components/Card.astro';
+import C_ClubCard from '../site/components/ClubCard.astro';
 import C_CodeBlock from '../site/components/CodeBlock.astro';
 import C_Gallery from '../site/components/Gallery.astro';
 import C_Hero from '../site/components/Hero.astro';
@@ -37,11 +39,13 @@ export type _check_T_club_gallery_index = Assert<Compatible<ComponentProps<typeo
 export type _check_T_club_index = Assert<Compatible<ComponentProps<typeof T_club_index>, TemplateContracts["club_index"]>>;
 export type _check_T_club_workshop = Assert<Compatible<ComponentProps<typeof T_club_workshop>, TemplateContracts["club_workshop"]>>;
 export type _check_T_club_workshop_index = Assert<Compatible<ComponentProps<typeof T_club_workshop_index>, TemplateContracts["club_workshop_index"]>>;
+export type _check_T_clubs = Assert<Compatible<ComponentProps<typeof T_clubs>, TemplateContracts["clubs"]>>;
 export type _check_T_index = Assert<Compatible<ComponentProps<typeof T_index>, TemplateContracts["index"]>>;
 export type _check_T_not_found = Assert<Compatible<ComponentProps<typeof T_not_found>, TemplateContracts["not_found"]>>;
 export type _check_C_Badge = Assert<Compatible<ComponentProps<typeof C_Badge>, ComponentResolvedContracts["Badge"]>>;
 export type _check_C_CTA = Assert<Compatible<ComponentProps<typeof C_CTA>, ComponentResolvedContracts["CTA"]>>;
 export type _check_C_Card = Assert<Compatible<ComponentProps<typeof C_Card>, ComponentResolvedContracts["Card"]>>;
+export type _check_C_ClubCard = Assert<Compatible<ComponentProps<typeof C_ClubCard>, ComponentResolvedContracts["ClubCard"]>>;
 export type _check_C_CodeBlock = Assert<Compatible<ComponentProps<typeof C_CodeBlock>, ComponentResolvedContracts["CodeBlock"]>>;
 export type _check_C_Gallery = Assert<Compatible<ComponentProps<typeof C_Gallery>, ComponentResolvedContracts["Gallery"]>>;
 export type _check_C_Hero = Assert<Compatible<ComponentProps<typeof C_Hero>, ComponentResolvedContracts["Hero"]>>;
@@ -62,6 +66,7 @@ export const siteTemplates = {
   "club_index": T_club_index,
   "club_workshop": T_club_workshop,
   "club_workshop_index": T_club_workshop_index,
+  "clubs": T_clubs,
   "index": T_index,
   "not_found": T_not_found,
 } as const;
@@ -73,6 +78,7 @@ export const siteComponents = {
   "Badge": C_Badge,
   "CTA": C_CTA,
   "Card": C_Card,
+  "ClubCard": C_ClubCard,
   "CodeBlock": C_CodeBlock,
   "Gallery": C_Gallery,
   "Hero": C_Hero,
