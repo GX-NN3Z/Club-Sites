@@ -85,7 +85,7 @@
 - 允许的媒体扩展名由 `.gitallowed` 声明，当前为 `.webp`、`.webm`、`.gif`、`.avif`、`.svg`（大小写不敏感）。
 - 仓库中已经存在、且受结构契约或夹具约束的 PNG 在 `.gitallowed` 中按**精确路径**逐条列出：站点结构/共享资源 `src/site/content/assets/brand/og.png`、`src/site/content/assets/shared/site-cover.png`，以及 `tests/fixtures/site/clubs/` 下演示夹具的 PNG。它们仍然可以提交该路径的修改，但不能据此新增其它 PNG。
 - `.png`、`.jpg`/`.jpeg`、`.bmp`、`.tiff`、`.heic`、`.ico`、`.psd`，以及 `.mp4`、`.mov`、`.avi`、`.mkv` 等会被拒绝；钩子会打印对应文件的转码命令后退出，提交不会产生。
-- 任意暂存文件达到或超过 25 MiB（26,214,400 字节）都会被拒绝，以满足 Cloudflare Workers 与 GitHub Pages 的单文件部署限制。该检查读取暂存 blob 的实际字节数；`.gitallowed` 只豁免媒体格式，不豁免大小限制。请压缩、转码或把大文件移到外部存储后重新 `git add`。
+- 任意暂存文件达到或超过 25 MiB（26,214,400 字节）都会被拒绝，以满足 Cloudflare Pages 与 GitHub Pages 的单文件部署限制。该检查读取暂存 blob 的实际字节数；`.gitallowed` 只豁免媒体格式，不豁免大小限制。请压缩、转码或把大文件移到外部存储后重新 `git add`。
 
 图片和视频的常用转码方式：
 
