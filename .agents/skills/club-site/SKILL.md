@@ -19,7 +19,7 @@ whenToUse: 开始任何 club-site 仓库任务时；不确定权限、分支、P
 - 内容创作者场景的 AI 只写条目、草稿和条目私有资源；维护者明确委托时，AI 才能按维护者权限改契约/模板/组件/文档。站点页与社团 about 是维护者操作，只有维护者委托的 AI 可做。
 - 删除条目或社团前必须得到用户明确确认。条目先归档到 `_archive/` 并把私有资源一起移走，确认后再物理删除；社团删除整个目录并清理引用。流程见 [manage-clubs-and-entries](../manage-clubs-and-entries/SKILL.md)。
 - 契约、模板、组件、类型、新增/修改 skill 等改动必须同步文档、测试与相关 skills；见“文档与 skills 同步”。
-- 站点模板集是闭合的：`src/site/templates/` 中契约之外的模板会被 preflight（`TEMPLATE_UNKNOWN`）和 registry 生成阶段拒绝；社团模板只能覆盖已有契约模板，不能新增模板名或覆盖 `index`/`about`/`not_found`。
+- 站点模板集是闭合的：`src/site/templates/` 中契约之外的模板会被 preflight（`TEMPLATE_UNKNOWN`）和 registry 生成阶段拒绝；社团模板只能覆盖已有契约模板，不能新增模板名或覆盖 `index`/`about`/`clubs`/`not_found`。
 - 不要手改 `src/generated/registry.ts`；它由 `src/lib/registry-generator.ts` / `pnpm check` 生成并做双向契约检查。
 - 提交钩子会拒绝 `.gitallowed` 之外的原始媒体、达到 25 MiB 的文件以及格式化问题；按提示转码/压缩/格式化，不要绕过。规则见 [docs/ASSET_GUIDE.md](../../../docs/ASSET_GUIDE.md)。
 
@@ -33,12 +33,12 @@ whenToUse: 开始任何 club-site 仓库任务时；不确定权限、分支、P
   - `content/_drafts/`、`content/_archive/`、`content/_examples/`：可选目录；语义见 create-content 与 manage skill。
   - `templates/`、`components/`：社团模板覆盖、组件覆盖与社团专属组件。
 - `src/site/`：全站层。
-  - `content/meta.yaml`、`content/types.yaml`；`content/pages/index.(md|mdx)`、`content/pages/about.(md|mdx)`。
+  - `content/meta.yaml`、`content/types.yaml`；`content/pages/index.(md|mdx)`、`content/pages/about.(md|mdx)`、`content/pages/clubs.(md|mdx)`。
   - `content/assets/`（`brand/`、`shared/` 等全站共享资源）；`content/_drafts/`、`content/_examples/`。
-  - `templates/`（全站模板集）、`components/`（12 个全站组件的实现）、`layouts/`（`BaseLayout`/`ClubLayout`）、`partials/`（`SiteHeader`、`SiteFooter`、`ClubWall`、`TypeDirectory`、`ClubSubnav`、`EventDetail`、`WorkDetail`、`EntryByline` 与 `entry-credits.ts` 等）、`styles/`（`site.css`、`components.css`）。
+  - `templates/`（全站模板集）、`components/`（13 个全站组件的实现）、`layouts/`（`BaseLayout`/`ClubLayout`）、`partials/`（`SiteHeader`、`SiteFooter`、`ClubWall`、`ClubEmptyState`、`TypeDirectory`、`ClubSubnav`、`EventDetail`、`WorkDetail`、`EntryByline` 与 `entry-credits.ts` 等）、`styles/`（`site.css`、`components.css`）。
 - `src/schemas/`：契约。`content-types.ts`（type registry）、`entries.ts`（条目 schema）、`template-props.ts`（模板上下文/契约映射）、`component-props.ts`（组件内容/resolved 契约）、`assets.ts`、`links.ts`、meta/page schema、`contract-check.ts`。
 - `src/lib/`：loader、`SiteModel`/preflight、页面装配、registry 生成、组件绑定、资源/链接/MDX 校验、路径策略、`SITE_URL` 解析、字体子集生成与注入（`font-subsets.ts`/`font-integration.ts`）等；字体子集生成产物（`src/generated/fonts/`、`public/generated/fonts/`、`dist/generated/fonts/`）不提交。
-- `src/pages/`：极薄路由（`index`、`about`、`[...path]`、`404`、`sitemap.xml.ts`、`robots.txt.ts`）。
+- `src/pages/`：极薄路由（`index`、`about`、`clubs`、`[...path]`、`404`、`sitemap.xml.ts`、`robots.txt.ts`）。
 - `src/generated/registry.ts`：生成的模板/组件 registry，不手改。
 - `docs/`：`DESIGN.md`、内容/模板/组件/资源指南、`docs/README.md` 与用户文档。
 - `scripts/`：registry 生成、独立 preflight、Git 钩子与媒体/大小检查。

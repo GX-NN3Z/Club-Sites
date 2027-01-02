@@ -104,6 +104,12 @@ describe('base path build', () => {
     expect(home).toMatch(/<a[^>]*class="site-brand"[^>]*href="\/sub\/"[^>]*>/);
     expect(home).toContain('<link rel="canonical" href="https://example.com/sub/">');
     expect(home).toContain('href="/sub/about"');
+    expect(home).toContain('href="/sub/clubs"');
+
+    const clubs = await readFile(join(tempRoot, 'dist/clubs/index.html'), 'utf8');
+    expect(clubs).toContain('<h1>社团</h1>');
+    expect(clubs).toContain('href="/sub/robotics"');
+    expect(clubs).toContain('href="/sub/photography"');
 
     const club = await readFile(join(tempRoot, 'dist/robotics/index.html'), 'utf8');
     expect(club).toMatch(/<a[^>]*class="site-brand"[^>]*href="\/sub\/"[^>]*>/);
@@ -159,8 +165,13 @@ describe('base path build', () => {
 });
 
 describe('site build without clubs', () => {
-  it('renders only /, /about and the 404 page', async () => {
-    expect(await htmlPages(emptyRoot)).toEqual(['404.html', 'about/index.html', 'index.html']);
+  it('renders only /, /about, /clubs and the 404 page', async () => {
+    expect(await htmlPages(emptyRoot)).toEqual([
+      '404.html',
+      'about/index.html',
+      'clubs/index.html',
+      'index.html',
+    ]);
   });
 
   it('keeps demo-club routes, assets and links out of the empty build', async () => {
@@ -182,6 +193,17 @@ describe('site build without clubs', () => {
     expect(home).toContain('社团正在陆续入驻');
     expect(home).not.toContain('按类型找社团');
     expect(home).not.toContain('id="types"');
+    expect(home).toContain('href="/sub/clubs"');
+
+    const clubs = await readFile(join(distRoot, 'clubs/index.html'), 'utf8');
+    expect(clubs).toContain('<h1>社团</h1>');
+    expect(clubs).toContain('社团正在陆续入驻');
+    expect(clubs).toContain('href="/sub/about"');
+    expect(clubs).toMatch(/<a[^>]*href="\/sub\/clubs"[^>]*>\s*社团\s*<\/a>/);
+    expect(clubs).not.toContain('机器人社');
+    expect(clubs).not.toContain('摄影社');
+    expect(clubs).not.toContain('/robotics');
+    expect(clubs).not.toContain('/photography');
 
     const about = await readFile(join(distRoot, 'about/index.html'), 'utf8');
     expect(about).not.toContain('机器人社');
@@ -192,6 +214,7 @@ describe('site build without clubs', () => {
     expect(notFound).not.toContain('社团目录');
     expect(notFound).not.toContain('/robotics');
     expect(notFound).not.toContain('/photography');
+    expect(notFound).toContain('href="/sub/clubs"');
   });
 
   it('lists only the site routes in the sitemap and keeps base-aware navigation', async () => {
@@ -199,6 +222,7 @@ describe('site build without clubs', () => {
     const home = await readFile(join(distRoot, 'index.html'), 'utf8');
     expect(home).toMatch(/<a[^>]*class="site-brand"[^>]*href="\/sub\/"[^>]*>/);
     expect(home).toContain('href="/sub/about"');
+    expect(home).toContain('href="/sub/clubs"');
     expect(home).toContain('<h1>南宁三中社团站</h1>');
     expect(home).toContain('<link rel="canonical" href="https://example.com/sub/">');
     // The empty state call to action points at the site about page.
@@ -206,7 +230,11 @@ describe('site build without clubs', () => {
 
     const sitemap = await readFile(join(distRoot, 'sitemap.xml'), 'utf8');
     const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]).sort();
-    expect(locs).toEqual(['https://example.com/sub/', 'https://example.com/sub/about']);
+    expect(locs).toEqual([
+      'https://example.com/sub/',
+      'https://example.com/sub/about',
+      'https://example.com/sub/clubs',
+    ]);
     expect(sitemap).not.toContain('robotics');
     expect(sitemap).not.toContain('photography');
 

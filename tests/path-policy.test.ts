@@ -59,10 +59,12 @@ describe('path policy', () => {
 
   it('builds encoded hrefs and handles base paths', () => {
     const root = createPathPolicy('/');
+    expect(root.siteClubs()).toBe('/clubs');
     expect(root.entry('robotics', 'activity', '开放日')).toBe(
       '/robotics/activity/%E5%BC%80%E6%94%BE%E6%97%A5',
     );
     const base = createPathPolicy('/site/');
+    expect(base.siteClubs()).toBe('/site/clubs');
     expect(base.clubAbout('robotics')).toBe('/site/robotics/about');
   });
 
@@ -80,6 +82,9 @@ describe('path policy', () => {
       expect(assertSlug(name, { label: 'entry slug' })).toBe(name);
     }
     expect(isReservedClubSlug('about')).toBe(true);
+    expect(isReservedClubSlug('clubs')).toBe(true);
+    expect(() => assertSlug('clubs', { label: 'club', reserved: true })).toThrow('是保留字');
+    expect(assertSlug('clubs', { label: 'entry slug' })).toBe('clubs');
     // `index` was verified to build and is intentionally not reserved for clubs.
     expect(isReservedClubSlug('index')).toBe(false);
     expect(assertSlug('index', { label: 'club', reserved: true })).toBe('index');

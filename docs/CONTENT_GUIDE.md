@@ -6,7 +6,7 @@
 
 你只需要做三件事：**加内容文件、写 frontmatter、放资源**。不要改路由、模板、组件或契约。
 
-当前仓库**没有 `src/clubs/`**：站点只有站点页，构建产物只有 `/`、`/about` 与 404；演示社团（robotics、photography）只作为 `tests/fixtures/site/clubs/` 的测试夹具，不在站点内容里。新增真实社团见 [manage-clubs-and-entries skill](../.agents/skills/manage-clubs-and-entries/SKILL.md)。
+当前仓库**没有 `src/clubs/`**：站点只有站点页，构建产物只有 `/`、`/about`、`/clubs` 与 404；演示社团（robotics、photography）只作为 `tests/fixtures/site/clubs/` 的测试夹具，不在站点内容里。新增真实社团见 [manage-clubs-and-entries skill](../.agents/skills/manage-clubs-and-entries/SKILL.md)。
 
 ## 新增一条 activity
 
@@ -41,7 +41,7 @@ order: 1
 - 文件 id 就是文件名（不带扩展名，保留大小写；私有资源目录 `assets/entries/{id}/` 用同名），URL 默认使用规范化后的 slug；`slug` 可以覆盖 URL 段。
 - `summary` 用于卡片/详情副标题，并作为 SEO description 的回退（`seo.description` 优先）。
 - 同一社团内条目 id 在所有 type 间唯一：同一社团同时存在 `activities/open-day.mdx` 与 `workshops/open-day.mdx` 会报 `ENTRY_ID_COLLISION`（`_examples` 与已发布条目分别查重）；不同社团可以同名。`slug` 只在 `(club, type)` 内查重（按规范化后的值，ASCII 转小写；冲突报 `SLUG_COLLISION`）。
-- 同一路径下不能同时存在同名不同扩展名的文件（例如 `open-day.md` 与 `open-day.mdx`）；loader 会在 prepare 阶段报重复内容 id（`_examples` 也参与该检查）。站点页的 `index.md`/`index.mdx`、`about.md`/`about.mdx` 同理。
+- 同一路径下不能同时存在同名不同扩展名的文件（例如 `open-day.md` 与 `open-day.mdx`）；loader 会在 prepare 阶段报重复内容 id（`_examples` 也参与该检查）。站点页的 `index.md`/`index.mdx`、`about.md`/`about.mdx`、`clubs.md`/`clubs.mdx` 同理。
 - `slug` 规则：允许 Unicode 字母/数字与 `-`、`_`、`.`；首字符必须是 Unicode 字母、数字或 `-`；禁止 `/`、`\`、任意空白、控制/格式字符、`_` 前缀、空串、`.`、`..`。例如 `2027.open-day`、`-foo`、`photo..png` 合法；`_draft`、带空白、`a/b` 非法；单独的 `-` 允许。前后空白不会被静默去掉，会报 `SLUG`；显式 `slug: ''` 也报错，不回退到文件名。条目 id/slug 不参与保留字检查，可以叫 `sitemap.xml`、`robots.txt`、`404`、`index.html`、`404.html` 等。
 - `club`、`type` 由目录推导，不用填；若填写必须与路径一致，否则报 `ENTRY_IDENTITY`（站点页不能写 `club`/`type`，见下）。
 - 时间：`startAt` 必填；`endAt` 可选且必须晚于 `startAt`；默认时区 `Asia/Shanghai`。不再使用 `date`；`duration` 只是可选展示文案。
@@ -82,13 +82,13 @@ images:
 
 ## 目录名与保留字
 
-- 社团目录名就是 club slug：`about`、`404`、`index.html`、`404.html`、`sitemap.xml`、`robots.txt` 不能用（会与站点 `/about`、404、`sitemap.xml`/`robots.txt` 或根 `index.html`/`404.html` 冲突）；`index` 允许作为社团目录。保留字检查在 ASCII 转小写之后进行，`SITEMAP.XML`、`404.HTML` 一样会被拒绝。
+- 社团目录名就是 club slug：`about`、`clubs`、`404`、`index.html`、`404.html`、`sitemap.xml`、`robots.txt` 不能用（会与站点 `/about`、`/clubs`、404、`sitemap.xml`/`robots.txt` 或根 `index.html`/`404.html` 冲突）；`index` 允许作为社团目录。保留字检查在 ASCII 转小写之后进行，`SITEMAP.XML`、`404.HTML` 一样会被拒绝。
 - type 的目录名/URL 段由 `content-types.ts` 契约固定；type URL 段不能是 `about`、`index`、`404`、`index.html`、`404.html`、`sitemap.xml`、`robots.txt`，type key 只保留 `index`。
 - 条目 id/slug 不设保留字：`sitemap.xml`、`robots.txt`、`404`、`index.html`、`404.html` 可以作为条目文件名或 slug（条目 URL 在 `/{club}/{type}/` 下，不与顶层路由/文件冲突）。
 
 ## 站点页 frontmatter（维护者操作）
 
-站点页固定为 `src/site/content/pages/index`（路由 `/`）与 `about`（路由 `/about`），扩展名可用 `.mdx` 或纯 Markdown `.md`；正文与条目共用同一套 MDX/Markdown 规则。frontmatter 契约以 DESIGN §4 为准：
+站点页固定为 `src/site/content/pages/index`（路由 `/`）、`about`（路由 `/about`）与 `clubs`（路由 `/clubs`），扩展名可用 `.mdx` 或纯 Markdown `.md`；正文与条目共用同一套 MDX/Markdown 规则。frontmatter 契约以 DESIGN §4 为准：
 
 ```yaml
 ---
@@ -111,8 +111,9 @@ seo:
 
 - 字段：`title`、`summary?`、`cover?`、`tags?`、`order?`、`slug?`、`theme?`、`seo?`。
 - 原来的 `description` 已移除，写 `description` 会报 `SCHEMA`；改用 `summary`。`summary` 作为 SEO description 的回退（`seo.description` 优先）。
-- 路由固定为 `/` 与 `/about`；`slug` 只校验格式，不改变路由（非法时同样报 `SLUG`）。
-- `cover` 按站点共享层校验：使用 `site:` 前缀或 `https://` 外链；裸名会报 `ASSET_BARE_REF_SCOPE`。仓库当前两个站点页都引用 `site:shared/site-cover.png`（作为该共享图片的 2 个内容引用方）；站点页模板不渲染 `cover`，只做校验与内容引用计数。
+- 路由固定为 `/`、`/about` 与 `/clubs`；`slug` 只校验格式，不改变路由（非法时同样报 `SLUG`）。
+- `clubs` 站点页必须存在；模板用它的 `title` 作 h1、`summary` 作副标题，正文可选（存在时渲染在社团列表之前作导语）。列表列出全部社团、按模型顺序（`meta.order` 再 slug），零社团时仍生成页面并显示“社团正在陆续入驻。”空状态。
+- `cover` 按站点共享层校验：使用 `site:` 前缀或 `https://` 外链；裸名会报 `ASSET_BARE_REF_SCOPE`。仓库当前的 `index` 与 `about` 两个站点页引用 `site:shared/site-cover.png`（作为该共享图片的 2 个内容引用方）；`clubs` 页不引用 cover。站点页模板不渲染 `cover`，只做校验与内容引用计数。
 - `tags`/`order` 作为公共契约字段接受；当前站点页模板不渲染 `cover`/`tags`/`order`。
 - 站点页不能写 `club`/`type`（`SITE_PAGE_FORBIDDEN_FIELD`）；`kind`/`page` 由路径决定，写错值会报 `SITE_PAGE_KIND`/`SITE_PAGE_PAGE`。
 
@@ -150,7 +151,7 @@ summary: 社团的简短介绍：我们一起做作品，也把作品带进社�
 
 - 标准 Markdown/GFM：表格、任务列表、删除线、autolink（裸 URL 自动成链接）与脚注（`[^id]` + `[^id]: ...`）。
 - 外部 Markdown 链接（inline 形式，如 `[文字](https://example.com)`）。
-- 注入组件：`<Image>`、`<Gallery>`、`<Link>`、`<Badge>` 等（以组件指南为准）。
+- 注入组件：`<Image>`、`<Gallery>`、`<Link>`、`<Badge>`、`<ClubCard>` 等（以组件指南为准）。`<ClubCard>` 需要字面量 `name`/`intro`/`logo?`/`to`；`<Link to={{ to: 'site-clubs' }}>` 可以跳到社团列表页。
 - 字面量 props：字符串、数字、布尔、数组、对象。
 - 正文标题从 `##` 开始，按层级逐步嵌套（`##` → `###` → `####`，可回到较高级别），不能跳级；页面唯一的 `<h1>` 由模板提供。
 - 活动详情会把正文中的 `##`/`###` 标题列在右侧「本页目录」中；写清楚小节标题有助于读者导航。
@@ -169,7 +170,7 @@ summary: 社团的简短介绍：我们一起做作品，也把作品带进社�
 
 - `content/_drafts/`、`_archive/` 不参与构建与校验；`_examples/` 参与校验，但不生成页面/路由。
 - `content/entries/**` 下以 `_` 开头的文件也不参与构建。
-- 示例放在 `clubs/{club}/content/_examples/entries/{type}/{id}`（扩展名随 type：`.mdx`/`.md`/`.yaml`）、`site/content/_examples/pages/{index|about}.mdx` 或 `clubs/{club}/content/_examples/pages/about.mdx`（页面示例也可 `.md`）；它们使用同一套 preflight 校验，但不会进入 store、不生成页面，也不参与导航/索引或内容引用计数；示例校验出错同样会阻断构建。`_examples` 同一路径下同名不同扩展名（如 `index.md` + `index.mdx`、`about.md` + `about.mdx`）也会在 prepare 阶段报重复内容 id。条目示例中的裸资源名按条目私有层查找；站点页/社团 about 页示例使用各自的 `site:`/`club:` scope（裸名不允许，建议写 `club:`/`site:` 或外链）。
+- 示例放在 `clubs/{club}/content/_examples/entries/{type}/{id}`（扩展名随 type：`.mdx`/`.md`/`.yaml`）、`site/content/_examples/pages/{index|about|clubs}.mdx` 或 `clubs/{club}/content/_examples/pages/about.mdx`（页面示例也可 `.md`）；它们使用同一套 preflight 校验，但不会进入 store、不生成页面，也不参与导航/索引或内容引用计数；示例校验出错同样会阻断构建。`_examples` 同一路径下同名不同扩展名（如 `index.md` + `index.mdx`、`about.md` + `about.mdx`、`clubs.md` + `clubs.mdx`）也会在 prepare 阶段报重复内容 id。条目示例中的裸资源名按条目私有层查找；站点页/社团 about 页示例使用各自的 `site:`/`club:` scope（裸名不允许，建议写 `club:`/`site:` 或外链）。
 - 当前仓库预置了 site 的 `_drafts/`、`_examples/pages/`；演示社团的 `_drafts/`、`_archive/`、`_examples/entries/`、`_examples/pages/` 与 about 页全部在 `tests/fixtures/site/clubs/` 下（robotics、photography），不在站点内容树；`src/clubs/` 当前不存在。
 - 归档条目时把私有资源一起移动；不要让 `assets/entries/{id}/` 残留。
 
@@ -177,7 +178,7 @@ summary: 社团的简短介绍：我们一起做作品，也把作品带进社�
 
 - 图片少 `alt`：schema 校验失败。
 - 同一社团内跨 type 的条目同名：`ENTRY_ID_COLLISION`；同一路径下同名不同扩展名（如 `open-day.md` + `open-day.mdx`，含 `_examples`）：loader 在 prepare 阶段报重复内容 id。
-- 把 `about`、`404`、`index.html`、`404.html`、`sitemap.xml`、`robots.txt` 用作社团目录（club slug）：preflight 报 `CLUB_SLUG`/`CLUB_SLUG_RESERVED`；`index` 可以作为社团目录。type URL 段不能是 `about`/`index`/`404`/`index.html`/`404.html`/`sitemap.xml`/`robots.txt`。
+- 把 `about`、`clubs`、`404`、`index.html`、`404.html`、`sitemap.xml`、`robots.txt` 用作社团目录（club slug）：preflight 报 `CLUB_SLUG`/`CLUB_SLUG_RESERVED`；`index` 可以作为社团目录。type URL 段不能是 `about`/`index`/`404`/`index.html`/`404.html`/`sitemap.xml`/`robots.txt`。
 - `slug` 为空、含空白/`/`、以 `.`/`_` 开头、是 `.`/`..`：`SLUG`；空白不会被静默 trim。
 - 条目文件名（id）不符合 slug 规则（如含空白、以 `.` 开头）：`SLUG`（`field` 为 `id`）；以 `_` 开头的文件会被跳过。
 - 站点页写 `description`：`SCHEMA`（改用 `summary`）；缺 `title` 等必填字段：loader 先跑 preflight，报带 `file`/`field` 的 `SCHEMA`，而不是 Astro 的通用 `InvalidContentEntryDataError`。

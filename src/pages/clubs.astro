@@ -1,0 +1,25 @@
+---
+import { loadSite } from '../lib/load-site';
+import { assemblePage, getTemplate, type AssembleDeps } from '../lib/assemble-page';
+import { renderContent } from '../lib/astro-runtime';
+import { registry } from '../generated/registry';
+import type { RouteSpec } from '../lib/site-model';
+
+const route: RouteSpec = {
+  kind: 'site',
+  page: 'clubs',
+  template: 'clubs',
+  pathSegments: ['clubs'],
+};
+const model = await loadSite();
+const deps: AssembleDeps = {
+  registry,
+  renderContent,
+  now: new Date(),
+  base: import.meta.env.BASE_URL,
+};
+const context = await assemblePage(model, route, deps);
+const Template = getTemplate(registry, route);
+---
+
+<Template {...context} />

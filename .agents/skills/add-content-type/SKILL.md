@@ -180,7 +180,7 @@ const { Hero, Card } = components;
 - 模板只接收 `PageContext` 派生的 props；不查询集合、不读路由参数、不拼物理路径、不调用 `render`。
 - 每个输出页面恰好一个 `<h1>` 且标题层级不跳级。默认模板用 `pageHeading={false}` 并自带唯一 `<h1>`；`Hero` 在模板中默认输出 `<h1>`，通栏 Hero 放在 `<div slot="hero">` 中。MDX 正文 `<Hero>` 必须写 `headingLevel={2}`。
 - 资源/链接通过 `components` 表或已解析的 `entry.cover`、`data.entries[].cover` 使用；`EntrySummary.cover` 已解析，详情中的 `entry` 仍是内容值。
-- 站点模板集是闭合的：多余的全站模板会被 preflight（`TEMPLATE_UNKNOWN`）与 registry 生成拒绝。社团可在 `clubs/{club}/templates/` 覆盖契约内的模板，但不能新增模板名，也不能覆盖 `index`/`about`/`not_found`。
+- 站点模板集是闭合的：多余的全站模板会被 preflight（`TEMPLATE_UNKNOWN`）与 registry 生成拒绝。社团可在 `clubs/{club}/templates/` 覆盖契约内的模板，但不能新增模板名，也不能覆盖 `index`/`about`/`clubs`/`not_found`。
 
 ### `src/schemas/template-props.ts` 是否需要改？
 

@@ -72,6 +72,12 @@ const aboutRoute: RouteSpec = {
   template: 'about',
   pathSegments: ['about'],
 };
+const clubsRoute: RouteSpec = {
+  kind: 'site',
+  page: 'clubs',
+  template: 'clubs',
+  pathSegments: ['clubs'],
+};
 const clubAboutRoute: RouteSpec = {
   kind: 'club',
   club: 'robotics',
@@ -111,6 +117,44 @@ describe('assemblePage', () => {
     expect(context.theme.primary).toBe('#222222');
     expect(context.data.featured).toHaveLength(1);
     expect(context.data.latest).toHaveLength(1);
+  });
+
+  it('assembles the clubs page with every club and optional rendered content', async () => {
+    const input = makeSiteInput();
+    const clubsPage = input.contents.find((content) =>
+      content.filePath.endsWith('content/pages/clubs.mdx'),
+    );
+    if (!clubsPage) throw new Error('clubs page missing');
+    clubsPage.data.summary = '全部社团';
+    for (const content of input.contents) content.contentEntry = {};
+
+    const emptyContext = await assemblePage(analyzeSite(input).model, clubsRoute, deps());
+    expect(emptyContext.kind).toBe('site');
+    if (emptyContext.kind !== 'site' || emptyContext.page !== 'clubs') {
+      throw new Error('wrong context');
+    }
+    expect(emptyContext.data.title).toBe('社团');
+    expect(emptyContext.data.summary).toBe('全部社团');
+    expect(emptyContext.data.clubs.map((club) => club.name)).toEqual(['机器人社']);
+    expect(emptyContext.content).toBeUndefined();
+    expect(emptyContext.headings).toEqual([]);
+    expect(emptyContext.seo.title).toBe('社团 · 社团展示站');
+    expect(emptyContext.seo.description).toBe('全部社团');
+    expect(emptyContext.site.clubsHref).toBe('/clubs');
+
+    const withBody = makeSiteInput();
+    const bodyPage = withBody.contents.find((content) =>
+      content.filePath.endsWith('content/pages/clubs.mdx'),
+    );
+    if (!bodyPage) throw new Error('clubs page missing');
+    bodyPage.data.summary = '全部社团';
+    bodyPage.body = '## 导语\n\n介绍文字';
+    for (const content of withBody.contents) content.contentEntry = {};
+    const bodyContext = await assemblePage(analyzeSite(withBody).model, clubsRoute, deps());
+    if (bodyContext.kind !== 'site' || bodyContext.page !== 'clubs') {
+      throw new Error('wrong context');
+    }
+    expect(bodyContext.content).toBeTruthy();
   });
 
   it('assembles an entry with entry-level theme and content', async () => {

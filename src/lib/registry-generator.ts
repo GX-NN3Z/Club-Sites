@@ -38,7 +38,9 @@ async function listAstroFiles(dir: string): Promise<string[]> {
   try {
     const entries = await fs.readdir(dir, { withFileTypes: true });
     return entries
-      .filter((entry) => entry.isFile() && entry.name.endsWith('.astro') && !entry.name.startsWith('_'))
+      .filter(
+        (entry) => entry.isFile() && entry.name.endsWith('.astro') && !entry.name.startsWith('_'),
+      )
       .map((entry) => entry.name.slice(0, -'.astro'.length))
       .sort();
   } catch {
@@ -74,6 +76,7 @@ export async function generateRegistry(root = process.cwd()): Promise<GenerateRe
   const requiredSiteTemplates = [
     'index',
     'about',
+    'clubs',
     'not_found',
     'club_index',
     'club_about',
@@ -88,9 +91,7 @@ export async function generateRegistry(root = process.cwd()): Promise<GenerateRe
     throw new Error(`缺少全站模板: ${missingTemplates.map((name) => `${name}.astro`).join(', ')}`);
   }
 
-  const extraTemplates = siteTemplates.filter(
-    (name) => !requiredSiteTemplates.includes(name),
-  );
+  const extraTemplates = siteTemplates.filter((name) => !requiredSiteTemplates.includes(name));
   if (extraTemplates.length > 0) {
     throw new Error(
       `存在没有契约的站点模板: ${extraTemplates.map((name) => `${name}.astro`).join(', ')}`,
@@ -118,7 +119,7 @@ export async function generateRegistry(root = process.cwd()): Promise<GenerateRe
   for (const club of clubs) {
     const templates = await listAstroFiles(path.join(root, 'src/clubs', club, 'templates'));
     const sitePages = templates.filter(
-      (name) => name === 'index' || name === 'about' || name === 'not_found',
+      (name) => name === 'index' || name === 'about' || name === 'clubs' || name === 'not_found',
     );
     if (sitePages.length > 0) {
       throw new Error(
@@ -127,7 +128,9 @@ export async function generateRegistry(root = process.cwd()): Promise<GenerateRe
     }
     const unknown = templates.filter((name) => !requiredSiteTemplates.includes(name));
     if (unknown.length > 0) {
-      throw new Error(`社团 ${club} 有未知模板: ${unknown.map((name) => `${name}.astro`).join(', ')}`);
+      throw new Error(
+        `社团 ${club} 有未知模板: ${unknown.map((name) => `${name}.astro`).join(', ')}`,
+      );
     }
     if (templates.length > 0) clubTemplates[club] = templates;
 
@@ -180,9 +183,7 @@ export async function generateRegistry(root = process.cwd()): Promise<GenerateRe
     for (const name of clubTemplates[club] ?? []) {
       const ident = allocIdent(`CT_${sanitize(club)}_${sanitize(name)}`);
       clubTemplateIdents[club][name] = ident;
-      clubTemplateImports.push(
-        `import ${ident} from '../clubs/${club}/templates/${name}.astro';`,
-      );
+      clubTemplateImports.push(`import ${ident} from '../clubs/${club}/templates/${name}.astro';`);
       templateImports.push(
         `export type _check_${ident} = Assert<Compatible<ComponentProps<typeof ${ident}>, TemplateContracts[${JSON.stringify(name)}]>>;`,
       );
@@ -247,7 +248,9 @@ export async function generateRegistry(root = process.cwd()): Promise<GenerateRe
   }
   lines.push('} as const;');
   lines.push('');
-  lines.push('export const registry = { siteTemplates, clubTemplates, siteComponents, clubComponents };');
+  lines.push(
+    'export const registry = { siteTemplates, clubTemplates, siteComponents, clubComponents };',
+  );
   lines.push('');
 
   const output = lines.join('\n');

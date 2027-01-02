@@ -1,4 +1,4 @@
-/* Shared styles for the twelve built-in components and the layout classes
+/* Shared styles for the thirteen built-in components and the layout classes
    that render them (card grid, tag row, club banner). Loaded after site.css
    from BaseLayout; every color comes from the per-page theme variables. */
 
@@ -1043,6 +1043,128 @@
   border-radius: var(--radius-md);
   background: var(--color-surface);
   box-shadow: var(--pop-shadow);
+}
+
+/* ------------------------------------------------------------- club card */
+
+.club-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: clamp(0.9rem, 2.5vw, 1.4rem);
+  align-items: center;
+  padding: clamp(0.85rem, 2vw, 1.15rem) clamp(0.95rem, 2.4vw, 1.35rem);
+  border: 2px solid var(--color-text);
+  border-radius: var(--radius-sticker);
+  background: var(--color-surface);
+  box-shadow: 0.34rem 0.34rem 0 var(--color-primary);
+}
+
+.club-card:hover,
+.club-card:focus-within {
+  box-shadow: 0.46rem 0.46rem 0 var(--color-primary);
+}
+
+.club-card__mark {
+  display: grid;
+  width: clamp(3.75rem, 8vw, 4.75rem);
+  aspect-ratio: 1;
+  place-items: center;
+  padding: 0.35rem;
+  border: 1.5px solid var(--color-text);
+  border-radius: 1rem;
+  background: var(--color-background);
+  box-shadow: 0.16rem 0.16rem 0 var(--color-text);
+  overflow: hidden;
+  transform: rotate(-2deg);
+}
+
+.club-card__mark .image-figure {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+
+.club-card__mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.club-card__monogram {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  border-radius: 0.65rem;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-family: var(--font-display);
+  font-size: clamp(1.9rem, 4vw, 2.6rem);
+  line-height: 1;
+}
+
+.club-card__body {
+  min-width: 0;
+}
+
+.club-card .club-card__name {
+  margin: 0 0 0.35rem;
+  font-size: clamp(1.4rem, 2.4vw, 1.75rem);
+  line-height: 1.1;
+}
+
+.club-card__name a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.club-card__name a::after {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-sticker);
+  content: '';
+}
+
+.club-card:hover .club-card__name a,
+.club-card:focus-within .club-card__name a {
+  text-decoration: underline;
+  text-decoration-color: var(--color-primary);
+  text-decoration-thickness: 0.12em;
+  text-underline-offset: 0.18em;
+}
+
+.club-card .club-card__intro {
+  max-width: 62ch;
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.95rem;
+  line-height: 1.65;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .club-card,
+  .club-card__mark {
+    transition:
+      transform 160ms ease,
+      box-shadow 160ms ease;
+  }
+
+  .club-card:hover,
+  .club-card:focus-within {
+    transform: translateY(-0.18rem);
+  }
+
+  .club-card:hover .club-card__mark,
+  .club-card:focus-within .club-card__mark {
+    transform: rotate(0deg) translateY(-0.08rem);
+  }
+}
+
+@media (max-width: 520px) {
+  .club-card {
+    align-items: start;
+  }
 }
 
 /* ---------------------------------------------------- club banner + tags */

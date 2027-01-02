@@ -19,7 +19,7 @@ whenToUse: 用户要新增可注入 MDX 的组件、给某社团覆盖全站组�
 
 - [docs/COMPONENT_GUIDE.md](../../../docs/COMPONENT_GUIDE.md)、[docs/TEMPLATE_GUIDE.md](../../../docs/TEMPLATE_GUIDE.md)
 - `src/schemas/component-props.ts`、`src/lib/bind-components.ts`、`src/lib/registry-generator.ts`、`src/schemas/contract-check.ts`
-- `src/site/components/` 现有实现（当前 12 个：`Hero`、`Card`、`Badge`、`Gallery`、`Image`、`Link`、`Timeline`、`MemberList`、`CTA`、`CodeBlock`、`Table`、`Tabs`）
+- `src/site/components/` 现有实现（当前 13 个：`Hero`、`Card`、`ClubCard`、`Badge`、`Gallery`、`Image`、`Link`、`Timeline`、`MemberList`、`CTA`、`CodeBlock`、`Table`、`Tabs`）
 - `clubs/{club}/components/` 的覆盖/专属现状（当前仓库没有 `src/clubs/`；覆盖示例见测试夹具 `tests/fixtures/site/clubs/robotics/components/Badge.astro`）
 
 ## 两层契约（源码确认）
@@ -36,7 +36,7 @@ whenToUse: 用户要新增可注入 MDX 的组件、给某社团覆盖全站组�
 
 ## 新增全站组件
 
-1. **确认是否需要新组件**：先检查现有 12 个组件能否满足；新组件会成为全站 MDX 可用组件，必须值得长期维护。
+1. **确认是否需要新组件**：先检查现有 13 个组件能否满足；新组件会成为全站 MDX 可用组件，必须值得长期维护。
 2. **在 `src/schemas/component-props.ts` 添加内容 schema**：在 `componentContentSchemas` 增加以组件名（PascalCase，与 `.astro` 文件名一致）为 key 的 `z.strictObject`。复用 `imageRefSchema`、`linkTargetSchema` 等；未知字段会被严格对象拒绝。
    ```ts
    GuideCard: z.strictObject({

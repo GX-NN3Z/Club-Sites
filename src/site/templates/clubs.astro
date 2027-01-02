@@ -1,0 +1,55 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ClubEmptyState from '../partials/ClubEmptyState.astro';
+import type { SiteClubsProps } from '../../schemas/template-props';
+
+type Props = SiteClubsProps;
+const { site, seo, theme, data, content: Content, components, urls } = Astro.props;
+const { Hero, ClubCard } = components;
+const aboutHref = urls.resolve({ to: 'site-about' });
+---
+
+<BaseLayout site={site} seo={seo} theme={theme}>
+  <div slot="hero">
+    <Hero title={data.title} subtitle={data.summary} />
+  </div>
+
+  <div class="clubs-body">
+    {Content && (
+      <div class="prose">
+        <Content components={components} />
+      </div>
+    )}
+
+    {data.clubs.length > 0 ? (
+      <ul class="club-list" aria-label="全部社团">
+        {data.clubs.map((club) => (
+          <li class="club-list__item">
+            <ClubCard name={club.name} intro={club.intro} logo={club.logo} to={club.to} />
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <ClubEmptyState aboutHref={aboutHref} />
+    )}
+  </div>
+</BaseLayout>
+
+<style>
+  .clubs-body {
+    display: grid;
+    gap: clamp(1.5rem, 3vw, 2.5rem);
+  }
+
+  .club-list {
+    display: grid;
+    gap: clamp(1rem, 2.4vw, 1.5rem);
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .club-list__item {
+    min-width: 0;
+  }
+</style>

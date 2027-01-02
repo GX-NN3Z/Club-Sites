@@ -48,11 +48,17 @@ describe('site model preflight', () => {
     expect(model.routes.some((route) => route.kind === 'entry')).toBe(true);
   });
 
-  it('includes a not-found route without changing site page routes', () => {
+  it('includes a not-found route and keeps the fixed site page routes', () => {
     const { model } = analyzeSite(makeSiteInput());
     const notFound = model.routes.filter((route) => route.kind === 'not-found');
     expect(notFound).toEqual([{ kind: 'not-found', template: 'not_found', pathSegments: ['404'] }]);
-    expect(model.routes.filter((route) => route.kind === 'site')).toHaveLength(2);
+    expect(model.routes.filter((route) => route.kind === 'site')).toHaveLength(3);
+    expect(model.routes).toContainEqual({
+      kind: 'site',
+      page: 'clubs',
+      template: 'clubs',
+      pathSegments: ['clubs'],
+    });
   });
 
   it('requires a not_found site template', () => {
@@ -103,7 +109,7 @@ describe('site model preflight', () => {
     Object.assign(input.contents[0].data, { kind: 'site-page', page: 'index' });
     const { diagnostics, model } = analyzeSite(input);
     expect(diagnostics.some((item) => item.code === 'ENTRY_FORBIDDEN_FIELD')).toBe(true);
-    expect(model.pages).toHaveLength(2);
+    expect(model.pages).toHaveLength(3);
   });
 
   it('rejects a site page whose frontmatter page disagrees with its path', () => {
@@ -113,7 +119,7 @@ describe('site model preflight', () => {
     expect(diagnostics.some((item) => item.code === 'SITE_PAGE_PAGE')).toBe(true);
   });
 
-  it('requires exactly one index and one about site page', () => {
+  it('requires exactly one of each site page', () => {
     const missing = makeSiteInput({
       contents: makeSiteInput().contents.filter((item) => item.kind === 'entry'),
     });
@@ -127,6 +133,18 @@ describe('site model preflight', () => {
     });
     expect(
       analyzeSite(duplicate).diagnostics.some((item) => item.code === 'SITE_PAGE_DUPLICATE'),
+    ).toBe(true);
+
+    const missingClubs = makeSiteInput({
+      contents: makeSiteInput().contents.filter(
+        (item) => !(item.kind === 'site-page' && item.data.page === 'clubs'),
+      ),
+    });
+    expect(
+      analyzeSite(missingClubs).diagnostics.some(
+        (item) =>
+          item.code === 'SITE_PAGE_MISSING' && item.file === 'src/site/content/pages/clubs.mdx',
+      ),
     ).toBe(true);
   });
 
@@ -408,6 +426,19 @@ describe('site model preflight', () => {
           item.file === 'src/clubs/robotics/templates/not_found.astro',
       ),
     ).toBe(true);
+
+    const clubs = makeSiteInput();
+    clubs.templateFiles = {
+      site: [...REQUIRED_TEMPLATES],
+      clubs: { robotics: ['clubs'] },
+    };
+    expect(
+      analyzeSite(clubs).diagnostics.some(
+        (item) =>
+          item.code === 'TEMPLATE_NOT_OVERRIDABLE' &&
+          item.file === 'src/clubs/robotics/templates/clubs.astro',
+      ),
+    ).toBe(true);
   });
 
   it('validates examples with the same model but never routes them', () => {
@@ -538,8 +569,8 @@ describe('site model preflight', () => {
     expect(index?.data.tags).toEqual(['首页']);
     expect(index?.data.order).toBe(3);
     expect(index?.data.slug).toBe('home-page');
-    // Site pages still route to the fixed `/` and `/about` paths.
-    expect(model.routes.filter((route) => route.kind === 'site')).toHaveLength(2);
+    // Site pages still route to the fixed `/`, `/about` and `/clubs` paths.
+    expect(model.routes.filter((route) => route.kind === 'site')).toHaveLength(3);
   });
 
   it('rejects the removed site page description field via strict schema', () => {
@@ -605,7 +636,7 @@ describe('site model preflight', () => {
     const { model, diagnostics } = analyzeSite(input);
     expect(diagnostics.filter((item) => item.severity === 'error')).toEqual([]);
     expect(model.pages.filter((page) => page.example)).toHaveLength(1);
-    expect(model.routes.filter((route) => route.kind === 'site')).toHaveLength(2);
+    expect(model.routes.filter((route) => route.kind === 'site')).toHaveLength(3);
   });
 
   it('reports an empty or blank entry slug instead of falling back to the file name', () => {

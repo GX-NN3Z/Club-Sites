@@ -12,6 +12,9 @@ nav:
   - label: 首页
     to:
       to: site-index
+  - label: 社团
+    to:
+      to: site-clubs
   - label: 关于
     to:
       to: site-about

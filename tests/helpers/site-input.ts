@@ -4,6 +4,7 @@ import type { RawSiteInput } from '../../src/lib/site-files';
 export const REQUIRED_TEMPLATES = [
   'index',
   'about',
+  'clubs',
   'not_found',
   'club_index',
   'club_about',
@@ -61,6 +62,12 @@ export function makeSiteInput(overrides: Partial<RawSiteInput> = {}): RawSiteInp
         kind: 'site-page',
         filePath: 'src/site/content/pages/about.mdx',
         data: { kind: 'site-page', page: 'about', title: '关于' },
+        body: '',
+      },
+      {
+        kind: 'site-page',
+        filePath: 'src/site/content/pages/clubs.mdx',
+        data: { kind: 'site-page', page: 'clubs', title: '社团' },
         body: '',
       },
     ],

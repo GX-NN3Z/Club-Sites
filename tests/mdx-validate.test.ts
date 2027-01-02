@@ -43,7 +43,9 @@ describe('validateMdx', () => {
     );
     const codes = new Set(result.diagnostics.map((item) => item.code));
     expect(codes.has('MDX_LINK_REFERENCE')).toBe(true);
-    expect(result.diagnostics.filter((item) => item.code === 'MDX_LINK_REFERENCE').length).toBeGreaterThanOrEqual(2);
+    expect(
+      result.diagnostics.filter((item) => item.code === 'MDX_LINK_REFERENCE').length,
+    ).toBeGreaterThanOrEqual(2);
   });
 
   it('allows GFM tables, task lists, strikethrough, autolink literals and footnotes', () => {
@@ -141,14 +143,11 @@ describe('validateMdx', () => {
   });
 
   it('accepts Image width/height literals and collects them on the ref', () => {
-    const result = validateMdx(
-      '<Image src="cover.png" alt="封面" width={640} height={360} />',
-      { filePath: 'image.mdx' },
-    );
+    const result = validateMdx('<Image src="cover.png" alt="封面" width={640} height={360} />', {
+      filePath: 'image.mdx',
+    });
     expect(result.diagnostics).toEqual([]);
-    expect(result.images).toEqual([
-      { src: 'cover.png', alt: '封面', width: 640, height: 360 },
-    ]);
+    expect(result.images).toEqual([{ src: 'cover.png', alt: '封面', width: 640, height: 360 }]);
   });
 
   it('rejects dangerous object keys and JSX prop names without polluting prototypes', () => {
@@ -173,10 +172,25 @@ describe('validateMdx', () => {
         '<CodeBlock code="const x = 1;" language="ts" title="示例" />',
         '<Table headers={["列"]} rows={[["值"]]} caption="表格" />',
         '<Tabs tabs={[{ label: "第一页", content: "内容" }]} />',
+        '<ClubCard name="机器人社" intro="简介" logo={{ src: "site:logo.svg", alt: "社团 logo" }} to={{ to: "club-index", club: "robotics" }} />',
       ].join('\n'),
       { filePath: 'components.mdx' },
     );
     expect(result.diagnostics).toEqual([]);
-    expect(result.components).toEqual(['CTA', 'CodeBlock', 'Table', 'Tabs']);
+    expect(result.components).toEqual(['CTA', 'CodeBlock', 'Table', 'Tabs', 'ClubCard']);
+  });
+
+  it('validates ClubCard literal props', () => {
+    const valid = validateMdx(
+      '<ClubCard name="机器人社" intro="简介" to={{ to: "site-clubs" }} />',
+      { filePath: 'club-card.mdx' },
+    );
+    expect(valid.diagnostics).toEqual([]);
+
+    const invalid = validateMdx(
+      '<ClubCard name="" intro="简介" logo="site:logo.svg" to={{ to: "site-clubs" }} />',
+      { filePath: 'club-card-invalid.mdx' },
+    );
+    expect(invalid.diagnostics.some((item) => item.code === 'MDX_PROP_INVALID')).toBe(true);
   });
 });

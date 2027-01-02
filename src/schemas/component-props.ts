@@ -52,6 +52,12 @@ export const componentContentSchemas = {
     to: linkTargetSchema,
     meta: z.string().optional(),
   }),
+  ClubCard: z.strictObject({
+    name: z.string().min(1),
+    intro: z.string().min(1),
+    logo: imageRefSchema.optional(),
+    to: linkTargetSchema,
+  }),
   Badge: z.strictObject({
     text: z.string().min(1),
     variant: z.enum(['default', 'accent', 'success']).optional(),
@@ -184,6 +190,7 @@ export type BoundComponents = {
 
 export type ResolvedHeroProps = ComponentResolvedContracts['Hero'];
 export type ResolvedCardProps = ComponentResolvedContracts['Card'];
+export type ResolvedClubCardProps = ComponentResolvedContracts['ClubCard'];
 export type ResolvedBadgeProps = ComponentResolvedContracts['Badge'];
 export type ResolvedGalleryProps = ComponentResolvedContracts['Gallery'];
 export type ResolvedImageProps = ComponentResolvedContracts['Image'];

@@ -20,7 +20,12 @@ import { entrySchema, isTimedEntry, type Entry } from '../schemas/entries';
 import { clubMetaSchema, type ClubMeta } from '../schemas/club-meta';
 import { siteMetaSchema, type SiteMeta } from '../schemas/site-meta';
 import { typeMetaSchema, typesMetaSchema, type TypeMeta } from '../schemas/type-meta';
-import { sitePageSchema, type SitePage } from '../schemas/site-pages';
+import {
+  SITE_PAGE_NAMES,
+  sitePageSchema,
+  type SitePage,
+  type SitePageName,
+} from '../schemas/site-pages';
 import { clubPageSchema, type ClubPage } from '../schemas/club-pages';
 import { componentNames } from '../schemas/component-props';
 import { assertSlug, assertTypeRegistryEntry, isReservedClubSlug } from './path-policy';
@@ -66,9 +71,10 @@ export type EntryRecord = {
 };
 
 export type SitePageRecord = {
-  page: 'index' | 'about';
+  page: SitePageName;
   filePath: string;
   data: SitePage;
+  hasBody: boolean;
   mdxImages: ImageRef[];
   mdxLinks: LinkTarget[];
   example?: boolean;
@@ -87,7 +93,7 @@ export type ClubPageRecord = {
 };
 
 export type RouteSpec =
-  | { kind: 'site'; page: 'index' | 'about'; template: 'index' | 'about'; pathSegments: string[] }
+  | { kind: 'site'; page: SitePageName; template: SitePageName; pathSegments: string[] }
   | { kind: 'not-found'; template: 'not_found'; pathSegments: string[] }
   | {
       kind: 'club';
@@ -133,7 +139,7 @@ export type SiteAnalysis = {
 };
 
 const ENTRY_PATH = /^src\/clubs\/([^/]+)\/content\/entries\/([^/]+)\/([^/]+)\.(md|mdx|ya?ml)$/;
-export const SITE_PAGE_PATH = /^src\/site\/content\/pages\/(index|about)\.(md|mdx)$/;
+export const SITE_PAGE_PATH = /^src\/site\/content\/pages\/(index|about|clubs)\.(md|mdx)$/;
 export const CLUB_PAGE_PATH = /^src\/clubs\/([^/]+)\/content\/pages\/about\.(md|mdx)$/;
 const FALLBACK_SITE: SiteMeta = {
   name: 'Site',
@@ -459,11 +465,11 @@ function analyzeSitePage(
   const analysisFile = raw.analysisFilePath ?? canonicalContentPath(file);
   const pageFromPath = SITE_PAGE_PATH.exec(analysisFile)?.[1];
 
-  if (pageFromPath !== 'index' && pageFromPath !== 'about') {
+  if (!SITE_PAGE_NAMES.includes(pageFromPath as SitePageName)) {
     addError(
       diagnostics,
       'SITE_PAGE_PATH',
-      '站点页必须位于 src/site/content/pages/index.mdx 或 about.mdx',
+      '站点页必须位于 src/site/content/pages/{index,about,clubs}.mdx',
       { file },
     );
     return undefined;
@@ -506,15 +512,15 @@ function analyzeSitePage(
     return undefined;
   }
 
-  const page = pageFromPath;
+  const page = pageFromPath as SitePageName;
   const parsed = sitePageSchema.safeParse({ ...raw.data, kind: 'site-page', page });
   if (!parsed.success) {
     addZodIssues(diagnostics, parsed.error, file);
     return undefined;
   }
 
-  // `slug` does not change site page routes (`/` and `/about` are fixed), but
-  // an explicit slug still has to be a valid slug.
+  // `slug` does not change site page routes (`/`, `/about` and `/clubs` are
+  // fixed), but an explicit slug still has to be a valid slug.
   if (parsed.data.slug !== undefined) {
     try {
       assertSlug(parsed.data.slug, { label: '站点页 slug' });
@@ -534,6 +540,7 @@ function analyzeSitePage(
     page,
     filePath: file,
     data: parsed.data,
+    hasBody: Boolean(raw.body?.trim()),
     mdxImages: mdx.images,
     mdxLinks: mdx.links,
     example: raw.example,
@@ -639,6 +646,7 @@ function buildRoutes(clubs: ClubRecord[], entries: EntryRecord[]): RouteSpec[] {
   const routes: RouteSpec[] = [
     { kind: 'site', page: 'index', template: 'index', pathSegments: [] },
     { kind: 'site', page: 'about', template: 'about', pathSegments: ['about'] },
+    { kind: 'site', page: 'clubs', template: 'clubs', pathSegments: ['clubs'] },
     { kind: 'not-found', template: 'not_found', pathSegments: ['404'] },
   ];
 
@@ -694,7 +702,7 @@ function buildRoutes(clubs: ClubRecord[], entries: EntryRecord[]): RouteSpec[] {
   return routes.sort((a, b) => a.pathSegments.join('/').localeCompare(b.pathSegments.join('/')));
 }
 
-const NON_OVERRIDABLE_TEMPLATES = new Set(['index', 'about', 'not_found']);
+const NON_OVERRIDABLE_TEMPLATES = new Set(['index', 'about', 'clubs', 'not_found']);
 
 /**
  * Cross-file validation over a normalized model. Shape errors are collected
@@ -744,7 +752,14 @@ export function validateSite(model: SiteModel): Diagnostic[] {
       file: 'src/schemas/content-types.ts',
     });
   }
-  const siteTemplateNames = new Set(['index', 'about', 'not_found', 'club_index', 'club_about']);
+  const siteTemplateNames = new Set([
+    'index',
+    'about',
+    'clubs',
+    'not_found',
+    'club_index',
+    'club_about',
+  ]);
   for (const type of TYPE_KEYS) {
     for (const template of [ENTRY_TYPES[type].detailTemplate, ENTRY_TYPES[type].listTemplate]) {
       if (siteTemplateNames.has(template)) {
@@ -761,6 +776,7 @@ export function validateSite(model: SiteModel): Diagnostic[] {
   const requiredTemplates = new Set([
     'index',
     'about',
+    'clubs',
     'not_found',
     'club_index',
     'club_about',
@@ -1231,7 +1247,7 @@ export function validateSite(model: SiteModel): Diagnostic[] {
     if (page.example) continue;
     pageCounts.set(page.page, (pageCounts.get(page.page) ?? 0) + 1);
   }
-  for (const page of ['index', 'about'] as const) {
+  for (const page of SITE_PAGE_NAMES) {
     const count = pageCounts.get(page) ?? 0;
     if (count === 0) {
       addError(

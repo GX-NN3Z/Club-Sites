@@ -203,13 +203,13 @@ async function readPage(relative: string): Promise<string> {
 }
 
 describe('vertical slice build', () => {
-  // 17 = 16 pages from the repository content + 1 `activities/about.mdx`
+  // 18 = 17 pages from the repository content + 1 `activities/about.mdx`
   // fixture entry. The test-only debug-content probe is excluded, and the
   // separate 404.html is not an index.html page.
-  it('builds 17 application pages (16 repository pages + 1 about fixture entry) plus the probe', async () => {
+  it('builds 18 application pages (17 repository pages + 1 about fixture entry) plus the probe', async () => {
     const files = await htmlFiles(join(tempRoot, 'dist'));
     const appPages = files.filter((file) => !file.includes('debug-content'));
-    expect(appPages).toHaveLength(17);
+    expect(appPages).toHaveLength(18);
     expect(files.some((file) => file.includes('debug-content'))).toBe(true);
     expect(buildOutput).toContain('Complete!');
   });
@@ -222,6 +222,7 @@ describe('vertical slice build', () => {
     expect(data).toContain('"kind":"site-page"');
     expect(data).toContain('"kind":"club-page"');
     expect(data).toContain('"page":"index"');
+    expect(data).toContain('"page":"clubs"');
     expect(data).not.toContain('_examples');
     expect(data).not.toContain('_archive');
     expect(data).not.toContain('_drafts');
@@ -468,6 +469,30 @@ describe('vertical slice build', () => {
     expect(home).toContain('href="/photography/gallery"');
     // photography has no workshop entries, so its type-list link is omitted.
     expect(home).not.toContain('href="/photography/workshop"');
+    expect(home).toContain('href="/clubs"');
+    expect(home).toContain('全部社团');
+  });
+
+  it('renders the site clubs list with the shared ClubCard', async () => {
+    const html = await readPage('clubs/index.html');
+    expect(html).toContain('<title>社团 · 南宁三中社团站</title>');
+    expect(html).toContain(
+      '<meta name="description" content="看看南宁三中的社团都在做什么，挑一个感兴趣的进去。">',
+    );
+    expect(html).toMatch(/<h1[^>]*>社团<\/h1>/);
+    expect(html).toContain('aria-label="全部社团"');
+    expect(html).toContain('club-card');
+    expect(html).toContain('href="/robotics"');
+    expect(html).toContain('href="/photography"');
+    expect(html).toContain('机器人社');
+    expect(html).toContain('摄影社');
+    // robotics has a shared logo; photography falls back to a monogram.
+    expect(html).toContain('club-card__monogram');
+    expect(html).toContain('club-card__mark');
+    // The optional MDX body is absent from the real page, so no prose wrapper
+    // should introduce an empty intro block before the list.
+    expect(html).not.toContain('class="prose"');
+    expect(html).not.toContain('社团正在陆续入驻');
   });
 
   it('renders the club home with featured, latest and type sections', async () => {
@@ -545,6 +570,8 @@ describe('vertical slice build', () => {
     // With clubs present the 404 page also offers the club directory.
     expect(html).toContain('aria-label="社团目录"');
     expect(html).toContain('href="/robotics"');
+    expect(html).toContain('href="/clubs"');
+    expect(html).toContain('全部社团');
 
     const sitemap = await readFile(join(distRoot, 'sitemap.xml'), 'utf8');
     expect(sitemap).not.toContain('/404');
@@ -555,8 +582,8 @@ describe('vertical slice build', () => {
     const pages = (await allFiles(distRoot)).filter(
       (file) => file.endsWith('.html') && !file.includes('debug-content'),
     );
-    // 17 application index pages + the standalone 404.html.
-    expect(pages).toHaveLength(18);
+    // 18 application index pages + the standalone 404.html.
+    expect(pages).toHaveLength(19);
 
     for (const file of pages) {
       const html = await readFile(file, 'utf8');
@@ -574,10 +601,10 @@ describe('vertical slice build', () => {
     }
   });
 
-  it('gives the 17 application pages unique meta descriptions', async () => {
+  it('gives the 18 application pages unique meta descriptions', async () => {
     const distRoot = join(tempRoot, 'dist');
     const pages = (await htmlFiles(distRoot)).filter((file) => !file.includes('debug-content'));
-    expect(pages).toHaveLength(17);
+    expect(pages).toHaveLength(18);
 
     const descriptions = await Promise.all(
       pages.map(async (file) => {
@@ -587,7 +614,7 @@ describe('vertical slice build', () => {
         return match![1];
       }),
     );
-    expect(new Set(descriptions).size).toBe(17);
+    expect(new Set(descriptions).size).toBe(18);
 
     const roboticsActivity = await readPage('robotics/activity/index.html');
     expect(roboticsActivity).toContain(
@@ -664,10 +691,11 @@ describe('vertical slice build', () => {
     expect(sitemap).not.toContain('example-activity');
 
     const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
-    expect(locs).toHaveLength(17);
+    expect(locs).toHaveLength(18);
     expect(new Set(locs).size).toBe(locs.length);
     expect(locs).toContain('https://example.com/');
     expect(locs).toContain('https://example.com/about');
+    expect(locs).toContain('https://example.com/clubs');
 
     // Every generated application page (except the test-only probe) must be
     // listed with the same base-relative path; canonical links use the same

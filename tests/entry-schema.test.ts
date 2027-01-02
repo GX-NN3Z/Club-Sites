@@ -122,6 +122,8 @@ describe('sitePageSchema', () => {
         seo: { title: '首页 SEO' },
       }).success,
     ).toBe(true);
+    expect(sitePageSchema.safeParse({ ...page, page: 'clubs' }).success).toBe(true);
+    expect(sitePageSchema.safeParse({ ...page, page: 'unknown' }).success).toBe(false);
   });
 
   it('rejects the removed description field', () => {

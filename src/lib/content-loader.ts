@@ -3,22 +3,16 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { Loader, LoaderContext } from 'astro/loaders';
 import { typeFromDir } from '../schemas/content-types';
-import {
-  canonicalContentPath,
-  readRawSiteInput,
-  type RawContent,
-} from './site-files';
+import { canonicalContentPath, readRawSiteInput, type RawContent } from './site-files';
 import { analyzeSite, CLUB_PAGE_PATH } from './site-model';
 import { formatDiagnostics } from './diagnostics';
 
-const ENTRY_PATH =
-  /^src\/clubs\/([^/]+)\/content\/entries\/([^/]+)\/([^/]+)\.(md|mdx|ya?ml)$/;
-const SITE_PAGE_PATH = /^src\/site\/content\/pages\/(index|about)\.(md|mdx)$/;
+const ENTRY_PATH = /^src\/clubs\/([^/]+)\/content\/entries\/([^/]+)\/([^/]+)\.(md|mdx|ya?ml)$/;
+const SITE_PAGE_PATH = /^src\/site\/content\/pages\/(index|about|clubs)\.(md|mdx)$/;
 // Any markdown page under a club's pages directory. `about` is injected via
 // CLUB_PAGE_PATH; other names are passed through so the SiteModel reports
 // CONTENT_UNKNOWN with file context instead of a generic loader error.
-const CLUB_PAGE_CANDIDATE_PATH =
-  /^src\/clubs\/[^/]+\/content\/pages\/[^/]+\.(md|mdx)$/;
+const CLUB_PAGE_CANDIDATE_PATH = /^src\/clubs\/[^/]+\/content\/pages\/[^/]+\.(md|mdx)$/;
 const CONTENT_EXTENSIONS = new Set(['.md', '.mdx', '.yaml', '.yml']);
 
 /**
@@ -33,9 +27,7 @@ type EntryTypeLike = {
     contents: string;
     fileUrl: URL;
   }) => Promise<{ data: Record<string, unknown>; body?: string }>;
-  getRenderFunction?: (
-    config: unknown,
-  ) => Promise<
+  getRenderFunction?: (config: unknown) => Promise<
     (
       entry: {
         id: string;
@@ -200,10 +192,7 @@ async function discoverFiles(rootDir: string): Promise<DiscoveredFile[]> {
   return files.sort((a, b) => a.relative.localeCompare(b.relative));
 }
 
-function getEntryType(
-  context: InternalLoaderContext,
-  extension: string,
-): EntryTypeLike {
+function getEntryType(context: InternalLoaderContext, extension: string): EntryTypeLike {
   const entryType = context.entryTypes?.get(extension);
   if (!entryType) {
     throw new Error(`Astro 没有为扩展名 "${extension}" 注册内容类型解析器`);
@@ -221,11 +210,13 @@ function injectIdentity(
   filePath: string,
   raw: Record<string, unknown>,
   options: { example?: boolean } = {},
-): {
-  kind: 'entry' | 'site-page' | 'club-page';
-  data: Record<string, unknown>;
-  canonicalPath: string;
-} | undefined {
+):
+  | {
+      kind: 'entry' | 'site-page' | 'club-page';
+      data: Record<string, unknown>;
+      canonicalPath: string;
+    }
+  | undefined {
   const canonicalPath = options.example ? canonicalContentPath(filePath) : filePath;
   const entryMatch = ENTRY_PATH.exec(canonicalPath);
   if (entryMatch) {
@@ -307,9 +298,7 @@ export function clubContentLoader(): Loader {
           // published entries and `_examples` participate in the same check so
           // two files that would resolve to the same path (e.g. index.md and
           // index.mdx under _examples) fail before any store write.
-          const id = toPosix(
-            path.relative(srcDir, file.absolute).replace(/\.[^.]+$/, ''),
-          );
+          const id = toPosix(path.relative(srcDir, file.absolute).replace(/\.[^.]+$/, ''));
           const previous = seenIds.get(id);
           if (previous) {
             throw new Error(
@@ -381,9 +370,7 @@ export function clubContentLoader(): Loader {
        * entries. This happens after `validatePrepared` and before `commit`, so
        * a parseData/render failure never leaves a half-updated store.
        */
-      async function materialize(
-        prepared: PreparedContent,
-      ): Promise<RenderedEntry[]> {
+      async function materialize(prepared: PreparedContent): Promise<RenderedEntry[]> {
         const renderedEntries: RenderedEntry[] = [];
         for (const entry of prepared.pending) {
           let parsed: Record<string, unknown>;
@@ -395,9 +382,7 @@ export function clubContentLoader(): Loader {
             });
           } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
-            throw new Error(
-              `${entry.filePath}: 内容 schema 校验失败（已定位到文件）：${message}`,
-            );
+            throw new Error(`${entry.filePath}: 内容 schema 校验失败（已定位到文件）：${message}`);
           }
 
           const next: RenderedEntry = {
@@ -476,9 +461,7 @@ export function clubContentLoader(): Loader {
 
       const schedule = (file: string): void => {
         const relative = relativePath(rootDir, file);
-        if (
-          !/^src\/(clubs\/[^/]+\/(meta\.yaml|content\/)|site\/content\/)/.test(relative)
-        ) {
+        if (!/^src\/(clubs\/[^/]+\/(meta\.yaml|content\/)|site\/content\/)/.test(relative)) {
           return;
         }
         lastFile = relative;
@@ -491,18 +474,13 @@ export function clubContentLoader(): Loader {
               context.logger.info(`Reloaded content from ${lastFile}`);
             } catch (error) {
               // Keep the previous good store contents when validation fails.
-              context.logger.error(
-                error instanceof Error ? error.message : String(error),
-              );
+              context.logger.error(error instanceof Error ? error.message : String(error));
             }
           });
         }, 75);
       };
 
-      for (const directory of [
-        path.join(srcDir, 'clubs'),
-        path.join(srcDir, 'site', 'content'),
-      ]) {
+      for (const directory of [path.join(srcDir, 'clubs'), path.join(srcDir, 'site', 'content')]) {
         watcher.add(directory);
       }
       watcher.on('change', schedule);

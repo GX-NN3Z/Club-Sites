@@ -13,6 +13,7 @@ import type {
   MdxContent,
   PageContext,
   PageServices,
+  SiteClubsData,
   SiteIndexData,
   SiteTypeClub,
   SiteTypeGroup,
@@ -198,6 +199,7 @@ function createSiteView(
     description: model.site.description,
     timezone: model.site.timezone,
     homeHref: linkResolver.resolve({ to: 'site-index' }),
+    clubsHref: linkResolver.resolve({ to: 'site-clubs' }),
     icon,
     nav: model.site.nav.flatMap((item) => {
       const href = linkResolver.resolveNav(item.to);
@@ -340,6 +342,22 @@ export async function assemblePage(
     if (route.page === 'index') {
       const siteData = buildSiteIndexData(model, deps.now, linkResolver);
       return { ...services, kind: 'site', page: 'index', data: siteData, content, headings };
+    }
+    if (route.page === 'clubs') {
+      if (!page) throw new Error('站点页 "clubs" 缺少 MDX 内容');
+      const clubsData: SiteClubsData = {
+        title: page.data.title,
+        summary: page.data.summary,
+        clubs: buildClubSummaries(model),
+      };
+      return {
+        ...services,
+        kind: 'site',
+        page: 'clubs',
+        data: clubsData,
+        content: page.hasBody ? content : undefined,
+        headings,
+      };
     }
     if (!content) throw new Error('站点页 "about" 缺少 MDX 内容');
     return { ...services, kind: 'site', page: 'about', content, headings };
@@ -499,15 +517,7 @@ function buildSiteIndexData(
   nowDate: Date,
   linkResolver: ReturnType<typeof createLinkResolver>,
 ): SiteIndexData {
-  const clubs: ClubSummary[] = model.clubs.map((club) => ({
-    slug: club.slug,
-    name: club.meta.name,
-    intro: club.meta.intro,
-    logo: resolveClubImage(model, club, club.logo),
-    defaultCover: resolveClubImage(model, club, club.defaultCover),
-    theme: resolveTheme(model.site, club.meta),
-    to: { to: 'club-index', club: club.slug },
-  }));
+  const clubs = buildClubSummaries(model);
 
   const events = model.entries.filter((entry) => !entry.example && isTimedEntry(entry.data));
   const now = nowDate.getTime();
@@ -549,6 +559,18 @@ function buildSiteIndexData(
     recentPast: recentPast.map((entry) => toSummary(entry, model, bySlug.get(entry.club))),
     byType,
   };
+}
+
+function buildClubSummaries(model: SiteModel): ClubSummary[] {
+  return model.clubs.map((club) => ({
+    slug: club.slug,
+    name: club.meta.name,
+    intro: club.meta.intro,
+    logo: resolveClubImage(model, club, club.logo),
+    defaultCover: resolveClubImage(model, club, club.defaultCover),
+    theme: resolveTheme(model.site, club.meta),
+    to: { to: 'club-index', club: club.slug },
+  }));
 }
 
 function buildClubIndexData(model: SiteModel, club: ClubRecord): ClubIndexData {

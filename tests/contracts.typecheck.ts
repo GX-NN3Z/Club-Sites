@@ -1,11 +1,14 @@
 import type { Assert, Compatible } from '../src/schemas/contract-check';
 import type { EntryType } from '../src/schemas/content-types';
 import type { TypeMeta } from '../src/schemas/type-meta';
+import type { ResolvedImage } from '../src/schemas/assets';
+import type { ComponentResolvedContracts } from '../src/schemas/component-props';
 import type {
   ClubSummary,
   ContentHeading,
   EntrySummary,
   PageContext,
+  SiteClubsData,
   SiteIndexData,
   SiteTypeClub,
   SiteTypeGroup,
@@ -60,6 +63,19 @@ export type SiteViewClubDirectory = Assert<
   Compatible<SiteView['clubs'], { label: string; href: string }[]>
 >;
 
+export type SiteViewClubsHref = Assert<Compatible<SiteView['clubsHref'], string>>;
+
+export type SiteClubsDataShape = Assert<
+  Compatible<SiteClubsData, { title: string; summary?: string; clubs: ClubSummary[] }>
+>;
+
+export type ClubCardResolvedContract = Assert<
+  Compatible<
+    ComponentResolvedContracts['ClubCard'],
+    { name: string; intro: string; logo?: ResolvedImage; to: string }
+  >
+>;
+
 export type SiteTypeGroupShape = Assert<
   Compatible<SiteTypeGroup, { type: EntryType; meta: TypeMeta; clubs: SiteTypeClub[] }>
 >;
@@ -95,6 +111,14 @@ export type SiteAboutHeadingsRequired = Assert<
   Compatible<
     Omit<Extract<PageContext, { kind: 'site'; page: 'about' }>, 'headings'>,
     Extract<PageContext, { kind: 'site'; page: 'about' }>
+  >
+>;
+
+export type SiteClubsHeadingsRequired = Assert<
+  // @ts-expect-error headings is required on the site clubs page context
+  Compatible<
+    Omit<Extract<PageContext, { kind: 'site'; page: 'clubs' }>, 'headings'>,
+    Extract<PageContext, { kind: 'site'; page: 'clubs' }>
   >
 >;
 

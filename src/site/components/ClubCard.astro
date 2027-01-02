@@ -1,0 +1,25 @@
+---
+import Image from './Image.astro';
+import type { ResolvedClubCardProps } from '../../schemas/component-props';
+
+type Props = ResolvedClubCardProps;
+const { name, intro, logo, to } = Astro.props;
+---
+
+<article class="club-card">
+  <div class="club-card__mark">
+    {logo ? (
+      <Image image={logo} />
+    ) : (
+      <span class="club-card__monogram" aria-hidden="true">
+        {name.slice(0, 1)}
+      </span>
+    )}
+  </div>
+  <div class="club-card__body">
+    <h2 class="club-card__name">
+      <a href={to}>{name}</a>
+    </h2>
+    <p class="club-card__intro">{intro}</p>
+  </div>
+</article>

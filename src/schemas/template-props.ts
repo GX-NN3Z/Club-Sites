@@ -33,6 +33,7 @@ export type SiteView = {
   description: string;
   timezone: string;
   homeHref: string;
+  clubsHref: string;
   icon?: string;
   nav: ResolvedNav[];
   clubs: ClubLink[];
@@ -110,6 +111,12 @@ export type SiteIndexData = {
   byType: SiteTypeGroup[];
 };
 
+export type SiteClubsData = {
+  title: string;
+  summary?: string;
+  clubs: ClubSummary[];
+};
+
 export type TypeGroup = {
   type: EntryType;
   meta: TypeMeta;
@@ -157,6 +164,13 @@ export type PageContext =
       content: MdxContent;
       headings: ContentHeading[];
     })
+  | (PageServices & {
+      kind: 'site';
+      page: 'clubs';
+      data: SiteClubsData;
+      content?: MdxContent;
+      headings: ContentHeading[];
+    })
   | (PageServices & { kind: 'not-found' })
   | (PageServices & {
       kind: 'club';
@@ -189,6 +203,7 @@ export type PageContext =
 
 export type SiteIndexProps = Extract<PageContext, { kind: 'site'; page: 'index' }>;
 export type SiteAboutProps = Extract<PageContext, { kind: 'site'; page: 'about' }>;
+export type SiteClubsProps = Extract<PageContext, { kind: 'site'; page: 'clubs' }>;
 export type NotFoundProps = Extract<PageContext, { kind: 'not-found' }>;
 export type ClubIndexProps = Extract<PageContext, { kind: 'club'; page: 'index' }>;
 export type ClubAboutProps = Extract<PageContext, { kind: 'club'; page: 'about' }>;
@@ -211,6 +226,7 @@ export type TypeListProps<T extends EntryType> = Omit<
 export type TemplateContracts = {
   index: SiteIndexProps;
   about: SiteAboutProps;
+  clubs: SiteClubsProps;
   not_found: NotFoundProps;
   club_index: ClubIndexProps;
   club_about: ClubAboutProps;
