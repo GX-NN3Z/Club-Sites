@@ -31,11 +31,11 @@
 
 ## 部署摘要
 
-- Cloudflare Workers（Static Assets）+ Cloudflare Workers Builds（GitHub App 集成）。GitHub Actions 只运行 CI 与 CodeQL，没有 Deploy 工作流，也不在 GitHub 保存 Cloudflare API token。仓库根目录 `wrangler.jsonc` 配置 Worker `club-sites` 与静态资源目录 `dist`。
-- 生产：push `main` 触发 Cloudflare 构建，运行 `pnpm run build` 后 `npx wrangler deploy`。预览：非 `main` 分支触发 `pnpm run build` 后 `npx wrangler preview`，Cloudflare GitHub App 在 PR 评论 Preview URL。生产与 Preview Base 的构建环境变量 `SITE_URL` 在 Cloudflare 中设置（当前为 `https://club-sites.n2567347413.workers.dev`）；本地/CI 未设置时回退 `https://example.com`，不当作生产地址。
+- 目标平台：Cloudflare Pages，由维护者通过 Cloudflare GitHub App 连接本仓库并配置自动构建。GitHub Actions 只运行 CI 与 CodeQL；仓库没有 Deploy 工作流，也不保存 Cloudflare API token、部署变量或 secret。
+- 连接 Pages 项目后，push `main` 触发生产构建，构建命令 `pnpm run build`，输出目录 `dist`；非 `main` 分支/PR 可生成预览并由 Cloudflare GitHub App 评论预览链接。`SITE_URL` 由 Pages 项目构建环境设置（当前待维护者配置）；本地/CI 未设置时回退 `https://example.com`，不当作生产地址。
 - 生产构建不单独运行 `pnpm test`；测试由合并前的必需 CI 检查 `Verify site` 负责。
-- 预览置于 Cloudflare Access 后（Worker 的 `preview_worker` 目标）；当前只允许 Cloudflare 账号成员，邮箱 OTP 白名单待维护者配置。fork PR 不触发本仓库的 Workers Builds；仓库内分支（包括 Dependabot 分支）会触发预览。
-- Cloudflare Workers Builds 连接、Worker、构建环境、Access 与 `main` 分支保护由维护者配置；以实际设置为准。
+- 预览访问保护（Cloudflare Access）当前待配置；当前没有为本站点保留的 Access 应用。仓库内没有部署工作流或部署工具配置。
+- Cloudflare Pages 项目、构建环境、访问保护与 `main` 分支保护由维护者配置；以实际设置为准。
 
 ## 校验
 

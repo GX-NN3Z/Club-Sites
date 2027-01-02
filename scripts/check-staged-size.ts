@@ -32,7 +32,7 @@ export function formatOversizedMessage(files: StagedFileSize[]): string {
     '',
     ...files.map((file) => `  - ${file.path}（${formatMiB(file.size)}）`),
     '',
-    `上限：25 MiB（${MAX_STAGED_FILE_BYTES} 字节）；用于满足 Cloudflare Workers 与 GitHub Pages 的部署限制。`,
+    `上限：25 MiB（${MAX_STAGED_FILE_BYTES} 字节）；用于满足 Cloudflare Pages 与 GitHub Pages 的部署限制。`,
     '请先压缩、转码或把大文件移到外部存储，然后从仓库移除并重新 git add。',
     '.gitallowed 只豁免媒体格式，不豁免本文件大小限制。',
     '不要使用 --no-verify 绕过检查。',

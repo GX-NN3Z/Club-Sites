@@ -96,7 +96,7 @@ AI 助手（内容创作者场景）可以写条目、草稿与条目私有资�
 ### 分支与 worktree
 
 - `main` 受保护，只通过 PR 合入；不要直接推送、不要强推、不要使用 `--no-verify`。
-- 仓库按公开仓库使用：PR、描述与评论（包括 Cloudflare GitHub App 自动贴的 Preview 评论）对公众可见；预览内容由 Cloudflare Access 保护。不要在 PR 描述或评论里写邮箱、Access 白名单、token 或敏感内容。
+- 仓库按公开仓库使用：PR、描述与评论（包括 Cloudflare Pages GitHub App 自动贴的预览评论）对公众可见；预览访问保护当前待配置。不要在 PR 描述或评论里写邮箱、Access 白名单、token 或敏感内容。
 - 每个社团有一个长期分支 `club/<slug>`，本地 worktree 在 `../club-site-<club>`（`<club>` 换为社团 slug）。它承载该社团的内容改动：`content/entries/**`、`content/pages/**`、`assets/entries/**`（社团 about 由维护者修改），也承载条目归档/删除；没有分支或 worktree 时请维护者创建。
 - 维护改动（模板、组件、契约、站点页、共享资源、文档、部署，含社团模板覆盖、社团 `meta.yaml`、新增/移除社团）使用维护者从 `main` 切出的短生命周期分支 `maint/<topic>`，worktree 在 `../club-site-maint-<topic>`；合入后维护者会删除该分支和 worktree，且不需要把 `main` 合并回长期分支。
 - 内容创作者的内容 PR 从 `club/<slug>` 提到 `main`；合并使用 merge commit。合入后由维护者执行 `git fetch origin && git merge origin/main` 把 `main` 合并回 `club/<slug>`，以便长期分支继续使用；不要 force-push。
@@ -113,7 +113,7 @@ AI 助手（内容创作者场景）可以写条目、草稿与条目私有资�
 1. 在对应的 worktree 里编辑条目与私有资源，本地提交（pre-commit 会跑媒体检查、25 MiB 大小检查和格式化）。
 2. 推送 `club/<slug>`（不要 force-push），按 [PR 模板](../../.github/pull_request_template.md) 向 `main` 开 PR；由维护者代提交时，由维护者开 PR。合并前分支必须是最新的：若落后 `main`，在社团分支执行 `git fetch origin && git merge origin/main` 并推送（不 force-push），再等 CI/批准（当前暂不要求必需批准）。
 3. 按模板填写改动摘要、改动类型（内容 / 维护 / 混合（按内容 PR 处理））和内容审查者（姓名 + GitHub 账号（如有））、内容审查结论（通过 / 需修改）。内容 PR 需要记录内容审查者与结论；维护者会帮助确认人选。
-4. 等 CI 的必需检查 `Verify site` 通过。Cloudflare GitHub App 会在 PR 评论中给出 Preview 链接；预览受 Cloudflare Access 保护，当前只允许 Cloudflare 账号成员，邮箱 One-time PIN 白名单待维护者配置。没有账号或无法访问时，请让维护者提供文件或截图审查。
+4. 等 CI 的必需检查 `Verify site` 通过。Cloudflare Pages 项目连接后，Cloudflare Pages GitHub App 会在 PR 评论中给出预览链接；预览访问保护（Cloudflare Access）当前待配置。没有预览或无法访问时，请让维护者提供文件或截图审查。
 5. 内容审查者审查事实与文风；维护者审查技术合规并执行合并。内容审查者不合并；若启用必需批准，有 write 权限的内容审查者 Approve 可计入 1 个必需批准；没有 write 权限或没有 GitHub 账号时，其结论只作为内容审查记录，由维护者记录并给出 GitHub 必需批准。推送新提交会使过期批准失效，需要重新批准；内容有实质变化时重新请内容审查者确认，维护者不会用旧结论合并。
 6. 合并后，`main` 上的新提交会自动部署生产；维护者随后执行 `git fetch origin && git merge origin/main` 把 `main` 合回 `club/<slug>`。
 
@@ -151,7 +151,7 @@ pnpm dev       # 本地预览
 - 需要新增 `.gitallowed` 例外、调整媒体策略或使用新格式。
 - 媒体转码、压缩或大文件处理你无法完成；图片超过 2 MiB 或文件达到 25 MiB。
 - CI `Verify site` 失败且无法按文档修复，或不确定诊断含义。
-- 需要预览 Access（当前仅 Cloudflare 账号成员可访问，邮箱白名单待配置）、预览打不开，或需要维护者提供文件审查。
+- 需要预览访问保护（当前待配置）、预览打不开，或需要维护者提供文件审查。
 - 需要指定/更换内容审查者、记录或更新审查结论。
 - 需要新增/移除社团、跨 type 移动条目或批量改 id/slug（归档/删除条目可在用户明确确认后按 `manage-clubs-and-entries` 流程执行；跨社团移动由维护者协调）。
 - 合并、撤回、回滚、部署与预览配置，以及 `SITE_URL`、Cloudflare、GitHub 设置。

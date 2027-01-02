@@ -1,9 +1,9 @@
 # 社团展示静态生成器 — 设计基线 v2
 
-状态：**已冻结**（2027-01-02 修订为 Cloudflare Workers Builds 部署，见 §12 决策 62；2027-01-01 已按同批确认决策同步修订实现细节；同日纳入 AI skills、角色文档与部署配置；同日完成前端设计改版：站点不再内置演示社团、`workshop` 语义改为文创，详见 §12 决策 54–61）
+状态：**已冻结**（2027-01-02 部署目标改为 Cloudflare Pages 的 GitHub App 集成，见 §12 决策 62；2027-01-01 已按同批确认决策同步修订实现细节；同日纳入 AI skills、角色文档与部署配置；同日完成前端设计改版：站点不再内置演示社团、`workshop` 语义改为文创，详见 §12 决策 54–61）
 技术基线：Astro 7.5.x、`@astrojs/mdx` 8.x、TypeScript strict、Node 22.23+。
 
-> 这份文档替代原框架说明中与页面模型、引用模型、校验模型冲突的细节；原说明的五条设计原则与目录边界继续有效。AI skills 与部署配置已于 2027-01-01 纳入范围；2027-01-02 部署改为 Cloudflare Workers Builds；GitHub 分支保护、Cloudflare Worker/构建环境与 Access 白名单在仓库外配置。
+> 这份文档替代原框架说明中与页面模型、引用模型、校验模型冲突的细节；原说明的五条设计原则与目录边界继续有效。AI skills 与部署配置已于 2027-01-01 纳入范围；2027-01-02 部署目标改为 Cloudflare Pages（GitHub App 集成；项目与预览访问保护由维护者在外部配置）。
 
 ## 1. 结论
 
@@ -27,7 +27,6 @@ v2 用四个机制补上：
 ├── astro.config.ts
 ├── tsconfig.json
 ├── package.json
-├── wrangler.jsonc                 # Cloudflare Workers（Static Assets）配置
 ├── AGENTS.md                      # 仓库级 agent 入口：主 skill、文档索引与流程约束
 ├── .agents/
 │   └── skills/                    # 项目级 AI skills；主 skill 为 club-site（入口与索引）
@@ -473,11 +472,11 @@ MDX 诊断带行号；frontmatter 层面的资源/时间等诊断带 `file`/`fie
 - 正文任意组件/脚本；组件引用限于生成 registry；props 限于字面量。
 - 把模板抽象成 DSL；模板仍是原始 Astro。
 - 内容资源进入 `public/`；`public/` 只放与内容无关的静态文件。
-- GitHub 分支保护/rulesets、Cloudflare Workers Builds 的 Worker/构建环境、预览 Access 策略/邮箱白名单在外部手工配置；仓库只提供 `wrangler.jsonc`、CI 工作流与文档，不自动创建或修改这些设置。
-- 部署目标限定 Cloudflare Workers（Static Assets，经 Workers Builds）；GitHub Pages、Cloudflare Pages 与其他部署平台不在目标内。
+- GitHub 分支保护/rulesets、Cloudflare Pages 项目、构建环境与预览访问保护在外部手工配置；仓库只提供 CI 工作流与文档，不自动创建或修改这些设置。
+- 部署目标限定 Cloudflare Pages（GitHub App 集成）；GitHub Pages 与其他部署平台不在目标内。
 - 不自动合并 PR；AI 不直推 `main`；workflow 不自动修改 Cloudflare Access 白名单。
-- 同仓库 write 协作者被视为受信任：Cloudflare Preview 构建会运行分支上的构建代码；仓库不保存部署 secrets；只应把 write 权限授予可信创作者，维护者需审查工作流/构建脚本改动；fork PR 不触发本仓库的 Workers Builds，仓库内分支（包括 Dependabot）会触发预览且受 Access 保护。
-- 仓库按公开仓库使用：PR 与 PR 评论（含 Cloudflare GitHub App 的 Preview 评论）对公众可见；预览内容由 Cloudflare Access 保护；邮箱、Access 白名单、token 等敏感信息不写入 PR/评论或仓库文件。
+- 同仓库 write 协作者被视为受信任：Cloudflare Pages 预览构建会运行分支上的构建代码；仓库不保存部署 secrets；只应把 write 权限授予可信创作者，维护者需审查工作流/构建脚本改动；fork/外部 PR 是否生成预览以 Pages 项目设置为准。
+- 仓库按公开仓库使用：PR 与 PR 评论（含 Cloudflare Pages GitHub App 的预览评论）对公众可见；预览访问保护由维护者配置，当前待配置；邮箱、Access 白名单、token 等敏感信息不写入 PR/评论或仓库文件。
 
 ## 11. 扩展清单
 
@@ -562,9 +561,9 @@ MDX 诊断带行号；frontmatter 层面的资源/时间等诊断带 `file`/`fie
 48. AI 权限分场景：内容创作者场景的 AI 只写条目/草稿/条目私有资源；维护者明确委托时可按维护者权限改契约/模板/组件/文档；两种场景都不得直推 `main`，全部走 PR，由内容审查者/维护者审查。
 49. 分支与 worktree：内容改动用每社团长期分支 `club/<slug>` 与 worktree `../club-site-<club>`；维护改动从 `main` 切短生命周期分支 `maint/<topic>` 与 worktree `../club-site-maint-<topic>`，PR 到 `main` 后删除；PR 用 merge commit，合入后把 `main` merge 回社团分支（不 force-push），维护分支无需回并。
 50. 审查与合并：所有改动走 PR；内容 PR = 已发布条目/页面（`content/entries`、`content/pages`）、社团 `meta.yaml`，或新增/移除社团；内容审查者在 PR 模板记录并与维护者沟通，维护者技术审查并合并。GitHub 必需批准只认有 write 权限者；内容审查者 GitHub 账号/write 可选，有 write 时其 Approve 可计入必需批准，无 write 或无账号时由维护者记录结论并正式批准。`main` 保护：PR + 1 批准 + 必需检查 CI `Verify site` + 要求分支最新 + 过期批准失效 + 禁止强推/删除 + 管理员不可绕过 + 不启用线性历史；无 CODEOWNERS。（当前单协作者下必需批准暂为 0，见决策 62。）
-51. （已被决策 62 取代）部署：Cloudflare Pages + GitHub Actions + `cloudflare/wrangler-action@v4`；push `main`（或 `main` 上的手动 dispatch）运行 `pnpm test` + `pnpm build` 后部署生产；同仓库、非 Dependabot PR 运行 `pnpm build` 后部署预览并更新同一条 PR 评论；fork/Dependabot PR 跳过预览；生产/预览均使用仓库变量 `SITE_URL`，部署前守卫非空；CF 项目、预览 Access 策略（维护者 Cloudflare 账号 + 内容审查者/PR 提交者邮箱 OTP 白名单，维护者手动维护）、secrets/vars 与分支保护在外部配置；工作流不创建 GitHub Deployment。
+51. （已被决策 62 取代）部署：Cloudflare Pages + GitHub Actions；push `main`（或 `main` 上的手动 dispatch）运行 `pnpm test` + `pnpm build` 后部署生产；同仓库、非 Dependabot PR 运行 `pnpm build` 后部署预览并更新同一条 PR 评论；fork/Dependabot PR 跳过预览；生产/预览均使用仓库变量 `SITE_URL`，部署前守卫非空；CF 项目、预览 Access 策略（维护者 Cloudflare 账号 + 内容审查者/PR 提交者邮箱 OTP 白名单，维护者手动维护）、secrets/vars 与分支保护在外部配置；工作流不创建 GitHub Deployment。
 52. 移除语义：条目先归档到 `content/_archive/` 并移动私有资源，确认后再物理删除；社团移除直接删目录并清理引用；两类删除都需用户明确确认。
-53. 校验：`tests/skills.test.ts` 校验 skills/入口；workflow YAML 用 actionlint 本地验证；不新增 npm 依赖，Cloudflare 构建通过 `npx wrangler` 使用 Wrangler；`--no-verify` 不应使用。
+53. 校验：`tests/skills.test.ts` 校验 skills/入口；workflow YAML 用 actionlint 本地验证；不新增 npm 依赖；`--no-verify` 不应使用。
 
 2027-01-01 前端设计改版补充决策：
 
@@ -576,20 +575,20 @@ MDX 诊断带行号；frontmatter 层面的资源/时间等诊断带 `file`/`fie
 59. 前端设计改版与组件增强：`BaseLayout` 使用 primary 主题色、`hero`/`subheader` 具名 slot 与 `SiteHeader`/`SiteFooter`；首页使用 `ClubWall`/`TypeDirectory` 与空状态；社团页使用 `ClubLayout`（保留 `pageHeading` 兼容覆盖）、`ClubSubnav`、`EventDetail`（活动，含 TOC）与文创/图库详情；12 个全站组件 props 契约不变，基础样式移到 `src/site/styles/components.css`；`Gallery` 用原生 `<dialog>` 灯箱、`Tabs` 用 JS 渐进增强，无 JS 时保留可用降级；主站字体自托管（标题 `ZCOOL QingKe HuangYou`、正文 `Noto Sans SC`，源字体来自 `@fontsource`；构建期按用字生成子集，见决策 64）；不引入框架、不写测试钩子。
 60. 测试计数在有意行为变化后同步更新：当前 28 个测试文件 / 267 个用例；夹具构建 17 个应用页 + 独立 404，无社团构建 3 个 HTML 页面。具体以 `pnpm test` 输出为准；`tests/skills.test.ts` 继续校验 skills frontmatter/名称/主索引与 `AGENTS.md` 入口。
 61. 布局与标题归属：`BaseLayout` 提供 `hero`/`subheader` slot 与 `SiteHeader`/`SiteFooter`；`ClubLayout` 内置 `ClubSubnav` 到 `subheader`、转发 `hero` slot 并接受可选 `clubHref`；所有默认社团模板传 `pageHeading={false}` 并自行输出唯一 `<h1>`（`club_about` 用侧栏 `profile__name`）；`pageHeading` 默认值保留作社团覆盖的兼容兜底。`club_about` 仍保留 `<h2>关于 {club.name}</h2>`、成员与关联链接；`EntryByline`/`entry-credits.ts` 统一作者展示。
-62. 2027-01-02 部署与仓库配置修订：部署改为 Cloudflare Workers（Static Assets）+ Cloudflare Workers Builds（GitHub App 集成）；仓库新增 `wrangler.jsonc`（Worker 名 `club-sites`、静态资源 `dist`、404 处理、workers.dev 与 Preview），`package.json` 固定 `packageManager` 为 `pnpm@10.15.1`，删除 GitHub Actions Deploy 工作流。生产 push `main` 由 Cloudflare 构建 `pnpm run build` 后 `npx wrangler deploy`；非 `main` 仓库分支触发预览构建，`pnpm run build` 后 `npx wrangler preview`，Cloudflare GitHub App 评论 Preview URL。生产与 Preview Base 的构建环境 `SITE_URL` 当前为 `https://club-sites.n2567347413.workers.dev`；不向 GitHub 写入 Cloudflare token，生产构建不单独运行 `pnpm test`。仓库改为 public；`main` 分支保护要求 PR、必需检查 `Verify site`、分支最新、禁止强推/删除、管理员不可绕过，当前只有 Helio-RC 一个协作者，必需批准暂为 0，加入第二个维护者/审查者后改为 1。预览由 Cloudflare Access 的 `preview_worker` 目标保护，当前仅允许当前 Cloudflare 账号成员，邮箱 OTP 白名单待配置。
+62. 2027-01-02 部署与仓库配置修订：部署目标为 Cloudflare Pages（GitHub App 集成）；仓库不包含 GitHub Actions Deploy 工作流或部署工具配置，`package.json` 固定 `packageManager` 为 `pnpm@10.15.1`，删除 GitHub Actions Deploy 工作流。维护者将使用 Cloudflare GitHub App 连接 Pages 项目，生产分支 `main`，构建命令 `pnpm run build`，输出目录 `dist`；非 `main` 分支/PR 的预览由 Pages 项目生成并由 Cloudflare GitHub App 评论链接。Pages 项目、构建环境 `SITE_URL`、生产域名与预览访问保护当前尚未配置，由维护者稍后完成。仓库不保存 Cloudflare token 或部署 secret；生产构建不单独运行 `pnpm test`。仓库为 public；`main` 分支保护要求 PR、必需检查 `Verify site`、分支最新、禁止强推/删除、管理员不可绕过，当前只有 Helio-RC 一个协作者，必需批准暂为 0，加入第二个维护者/审查者后改为 1。
 63. 2027-01-02 Hero 背景图支持：`Hero` 内容契约增加可选 `background`（`ImageRef`）、`backgroundSize`（`cover`/`contain`/`auto`）、`backgroundPosition`、`backgroundMaxWidth`/`backgroundMaxHeight`（CSS 长度）与 `backgroundOpacity`（0–1）。背景图放在 `aria-hidden` 装饰层，`auto` 映射为 `object-fit: scale-down`；带背景图时叠加主题色渐变遮罩保证文字对比度。首页 Hero 使用从校徽提取的白色飘带 `site:brand/hero-ribbon.webp` 作为背景（`contain`、右对齐、限宽 24rem、透明度 0.2）。
 64. 2027-01-02 字体子集化与预加载：为消除 `@fontsource` 的 unicode-range 分块在首次加载时造成的整站字形切换，`src/lib/font-subsets.ts` 生成只含站内用字的 woff2；每个字重拆成 CJK 与 Latin 两个 face（`ZCOOL QingKe HuangYou` 400、`Noto Sans SC` 400/500/700），`font-display: swap`，`unicode-range` 由实际字符压缩生成。Astro 配置阶段扫描 `src`（跳过 `_` 开头目录与 `src/generated`）生成开发/`astro check` 用子集到 `src/generated/fonts/` 与 `public/generated/fonts/`（均 gitignore），开发服务器监听源码并在字符集变化时重载；`astro:build:done` 扫描 `dist/**/*.html` 的字符，生成生产子集到 `dist/generated/fonts/`，在 `BaseLayout` 的 `<!--club-site-fonts-->` 占位处注入各字体 preload 与内联 `@font-face`，并移除从 `public` 复制来的开发子集。ASCII 始终进入 Latin 子集；未覆盖字符回退系统字体。
 
 ## 13. 实现状态
 
-当前仓库实现了本文档的范围，但站点当前**没有演示社团**：`src/clubs/` 不存在，站点内容只有 `src/site/content/` 的站点页；演示社团 `robotics`、`photography` 的完整内容只作为 `tests/fixtures/site/clubs/` 测试夹具，由 `tests/helpers/club-fixtures.ts` 的 `installClubFixtures(root)` 在测试临时副本中叠加到 `src/clubs/`。`astro.config.ts` 的 `site` 默认 `https://example.com`，可用 `SITE_URL` 覆盖。仓库已包含 404 页、社团 about 富文本夹具、预置的示例/草稿/共享资源、角色文档、AI skills 与 Cloudflare Workers Builds 部署配置；构建测试只在临时副本中叠加夹具、注入额外 fixture 与探针，不修改仓库内容树。
+当前仓库实现了本文档的范围，但站点当前**没有演示社团**：`src/clubs/` 不存在，站点内容只有 `src/site/content/` 的站点页；演示社团 `robotics`、`photography` 的完整内容只作为 `tests/fixtures/site/clubs/` 测试夹具，由 `tests/helpers/club-fixtures.ts` 的 `installClubFixtures(root)` 在测试临时副本中叠加到 `src/clubs/`。`astro.config.ts` 的 `site` 默认 `https://example.com`，可用 `SITE_URL` 覆盖。仓库已包含 404 页、社团 about 富文本夹具、预置的示例/草稿/共享资源、角色文档、AI skills 与 Cloudflare Pages 部署配置（项目待维护者连接）；构建测试只在临时副本中叠加夹具、注入额外 fixture 与探针，不修改仓库内容树。
 
 - 社团：当前 0 个（`src/clubs/` 不存在）；测试夹具提供 `robotics`、`photography` 两个演示社团。
 - 3 个 type：`activity`（MDX，活动）、`workshop`（MDX，显示名文创）、`gallery`（YAML，图库）；`workshop` 通过 registry 能力接入，不修改路由/loader/解析器。
 - Git 提交检查：`prepare` 启用 `.githooks`；pre-commit 先拒绝 `.gitallowed` 之外的原始图片/视频并打印转码命令，再按暂存 blob 拒绝达到或超过 25 MiB 的文件（`.gitallowed` 不豁免），最后对暂存文本文件运行 Prettier 并重新暂存。白名单当前允许 `.webp`、`.webm`、`.gif`、`.avif`、`.svg` 以及逐条列出的存量 PNG 精确路径（站点 `brand/og.png`、`shared/site-cover.png` 与 `tests/fixtures/site/clubs/` 夹具 PNG）。
-- GitHub 自动化：CI 在 push/PR、每周一 UTC 02:17 与手动触发时执行 `pnpm check`、`pnpm test`、`pnpm build`；CodeQL 在同等触发下扫描 `javascript-typescript` 并上传 code scanning；Dependabot 每周一 09:00（Asia/Shanghai）检查 npm 与 GitHub Actions，minor/patch 分组且每个生态最多 5 个开放版本更新 PR；GitHub Actions 不再部署。部署由 Cloudflare Workers Builds 负责：push `main` 构建并部署生产，非 `main` 仓库分支触发 Preview 构建并由 Cloudflare GitHub App 在 PR 评论 Preview URL；Cloudflare 构建环境设置 `SITE_URL`，仓库不保存 Cloudflare token。规范见 `spec/spec-process-cicd-repository-automation.md`。
+- GitHub 自动化：CI 在 push/PR、每周一 UTC 02:17 与手动触发时执行 `pnpm check`、`pnpm test`、`pnpm build`；CodeQL 在同等触发下扫描 `javascript-typescript` 并上传 code scanning；Dependabot 每周一 09:00（Asia/Shanghai）检查 npm 与 GitHub Actions，minor/patch 分组且每个生态最多 5 个开放版本更新 PR；GitHub Actions 不部署。部署目标为 Cloudflare Pages（GitHub App 集成；项目待维护者连接）：连接后 push `main` 构建并部署生产，非 `main` 分支/PR 可生成预览并由 Cloudflare GitHub App 评论链接；`SITE_URL`、预览访问保护与生产域名由维护者配置，仓库不保存 Cloudflare token。规范见 `spec/spec-process-cicd-repository-automation.md`。
 - 文档与 AI skills：`docs/README.md`、`docs/users/{maintainer,content-creator,reviewer}.md`、`.agents/skills/` 的 5 个 skill（主 skill `club-site`）、根 `AGENTS.md` 与 `.github/pull_request_template.md`；`tests/skills.test.ts` 校验 skills frontmatter/名称/主索引/AGENTS 指针。
-- Cloudflare Workers Builds 部署：Worker `club-sites` 通过 Cloudflare Workers & Pages GitHub App 连接本仓库；生产分支 `main`，生产构建 `pnpm run build` → `npx wrangler deploy`，Preview 构建 `pnpm run build` → `npx wrangler preview`；仓库根目录 `wrangler.jsonc` 配置静态资源、404、workers.dev 与 Preview；生产与 Preview Base 的 `SITE_URL` 在 Cloudflare 构建环境中设置。`main` 分支保护与 Access 在外部维护；当前 Access 应用以 `preview_worker` 目标保护预览且只允许当前 Cloudflare 账号成员，邮箱 OTP 白名单待配置；仓库不保存 Cloudflare token。
+- Cloudflare Pages 部署：维护者将通过 Cloudflare GitHub App 连接 Pages 项目，生产分支 `main`、构建命令 `pnpm run build`、输出目录 `dist`；连接后生产部署与预览由 Pages 项目处理，预览链接由 Cloudflare GitHub App 评论。当前 Pages 项目、构建环境 `SITE_URL`、生产域名与预览访问保护均待配置；仓库不保存 Cloudflare token 或部署 secret。
 - 12 个全站组件：`Hero`、`Card`、`Badge`、`Gallery`、`Image`、`Link`、`Timeline`、`MemberList`、`CodeBlock`、`CTA`、`Table`、`Tabs`；`Hero` 支持可选背景图控制（见决策 63），其余 props 契约未变，基础样式集中在 `src/site/styles/components.css`，`Gallery`/`Tabs` 有渐进增强脚本。
 - 构建产物：当前无社团站点只生成 `index.html`、`about/index.html`、`404.html`、`sitemap.xml` 与 `robots.txt`（`tests/build-base.test.ts` 的“无社团构建”断言）；`tests/build-slice.test.ts` 复制 `src/` 并叠加演示夹具后，断言夹具社团/3 个 type 的页面、独立 `404.html`、组件/模板覆盖（通过可见类名而非测试钩子）、GFM 表格/脚注、单 `<h1>` 与标题层级、应用页 description 唯一、og PNG、404 的 `noindex`/无 canonical/不入 sitemap、产物无测试用 `data-*` 钩子、附件静态 URL（含图片附件 metadata URL 下载）、全部 `_astro` 文件被 HTML 或 CSS 引用、sitemap 的 `<loc>` 与页面 URL 集合交叉核对、示例/草稿/归档/下划线资源隔离、共享计数无警告、夹具存在性、社团 about 富文本、`workshop` 文创详情与 `authors`/`hosts` 回退等；具体页面数量与用例数以测试断言和 `pnpm test` 输出为准。
 - 字体子集：`src/lib/font-subsets.ts` 与 `src/lib/font-integration.ts` 实现决策 64；`src/generated/fonts/`、`public/generated/fonts/`（开发/工具链）与 `dist/generated/fonts/`（生产）是生成产物，不提交。开发用源码用字（模板、内容、meta 与 TS 辅助字符串），生产用渲染后的 HTML 用字；构建测试断言每个有 `<head>` 的页面 preload 与内联字体 CSS 引用同一组生成文件、不再出现 `@fontsource` 分块，并断言 base 前缀。当前生产构建生成 8 个文件（4 个字重各 1 个 CJK + 1 个 Latin face）；子集大小随实际用字变化。
@@ -619,7 +618,7 @@ MDX 诊断带行号；frontmatter 层面的资源/时间等诊断带 `file`/`fie
 
 已知边界（不在本轮修复范围）：
 
-- 部署配置、角色文档与 AI skills 已加入；Cloudflare Workers Builds 连接、Worker、构建环境、Preview Access 与 GitHub 分支保护在仓库外手工维护；仓库不保存 Cloudflare 凭据。`site` 默认 `https://example.com`，生产与预览构建由 Cloudflare 构建环境变量 `SITE_URL` 覆盖（解析规则见 README 与 §13 实现注记 8）；预览由 Cloudflare 默认 `noindex` 与 Access 保护。
+- 部署配置、角色文档与 AI skills 已加入；Cloudflare Pages 项目、GitHub App 连接、构建环境、预览访问保护与 GitHub 分支保护在仓库外手工维护，当前 Pages 项目与预览访问保护尚未配置；仓库不保存 Cloudflare 凭据。`site` 默认 `https://example.com`，生产与预览构建将由 Pages 项目的 `SITE_URL` 覆盖（解析规则见 README 与 §13 实现注记 8）；预览访问保护由维护者后续配置。
 - `_drafts/`、`_archive/` 不参与构建校验；`_examples/` 参与校验但不生成路由。当前仓库已预置 site 的 `_drafts`、`_examples/pages`、`assets/shared/site-cover.png`、`assets/brand/og.png`；演示社团的 `_drafts`、`_examples/entries`、`_examples/pages`、`_archive` 以及 robotics 的 `content/pages/about.mdx`、photography 的 `content/pages/about.md` 都在 `tests/fixtures/site/clubs/` 下（`src/clubs/` 不存在；`photography` 未预置 `_drafts`、`_archive`、`_examples`）。
 - frontmatter 层面的资源/时间等错误诊断带 `file`/`field`（资源类另外带 `ref`）但没有行号；MDX 诊断带行号。
 - 外链图片的 `width`/`height` 可选，不强制填写。
