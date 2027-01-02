@@ -43,7 +43,7 @@ whenToUse: 开始任何 club-site 仓库任务时；不确定权限、分支、P
 - `docs/`：`DESIGN.md`、内容/模板/组件/资源指南、`docs/README.md` 与用户文档。
 - `scripts/`：registry 生成、独立 preflight、Git 钩子与媒体/大小检查。
 - `tests/`：单元测试、契约类型检查、构建测试；`tests/fixtures/site/clubs/` 是演示社团（robotics、photography）测试夹具，`tests/helpers/club-fixtures.ts` 的 `installClubFixtures(root)` 把夹具叠加到临时构建根的 `src/clubs/`；`spec/`：流程规范；`.github/workflows/`：CI/CodeQL 工作流；`.agents/skills/`：本仓库 skills；`AGENTS.md`：根入口。
-- 根配置：`astro.config.ts`、`wrangler.jsonc`、`src/content.config.ts`、`.githooks/`、`.gitallowed`、`package.json`。
+- 根配置：`astro.config.ts`、`src/content.config.ts`、`.githooks/`、`.gitallowed`、`package.json`。
 
 ## Skills 索引
 
@@ -85,13 +85,13 @@ AI 权限（最终约定，优先于 DESIGN §8 的旧“AI 助手”行）：
 
 ## 部署与预览
 
-以下为当前部署约定；Cloudflare Workers Builds 的连接、构建环境、Worker、Access 与 GitHub 分支保护由维护者在外部设置中维护，以实际配置为准。
+以下为当前部署约定；Cloudflare Pages 的 GitHub App 连接、构建环境、预览访问保护与 GitHub 分支保护由维护者在外部设置中维护，以实际配置为准。
 
-- 平台：Cloudflare Workers（Static Assets）+ Cloudflare Workers Builds（GitHub App 集成）。Wrangler 配置在仓库根目录 `wrangler.jsonc`，Worker 名 `club-sites`。GitHub Actions 只运行 CI 与 CodeQL；没有 Deploy 工作流，也不在 GitHub 保存 Cloudflare token。
-- 生产：push 到 `main` 触发 Cloudflare 构建，运行 `pnpm run build` 后执行 `npx wrangler deploy`。构建环境变量 `SITE_URL` 在 Cloudflare 中设置为生产地址（当前为 `https://club-sites.n2567347413.workers.dev`）；本地/CI 未设置时回退 `https://example.com`。生产构建不单独运行 `pnpm test`，测试由合并前的必需 CI 检查 `Verify site` 负责。
-- 预览：push 到非 `main` 仓库分支触发 Cloudflare Preview 构建，运行 `pnpm run build` 后执行 `npx wrangler preview`；Cloudflare GitHub App 在 PR 上评论 Preview URL。fork PR 不触发本仓库的 Workers Builds；仓库内分支（包括 Dependabot 分支）会触发预览。
-- 预览由 Cloudflare Access 保护（Worker 的 `preview_worker` 目标）；当前只允许当前 Cloudflare 账号成员，邮箱 OTP 白名单待维护者配置。
-- Cloudflare Workers Builds 的构建命令、`SITE_URL`、Worker、Access 与 `main` 分支保护由维护者维护；不要把凭据、token、Access 白名单或部署密钥写进仓库文件、技能或 PR。
+- 目标平台：Cloudflare Pages，由维护者通过 Cloudflare GitHub App 连接本仓库并配置自动构建。GitHub Actions 只运行 CI 与 CodeQL；没有 Deploy 工作流，也不在 GitHub 保存 Cloudflare token。
+- 连接 Pages 项目后：push `main` 触发生产构建，构建命令 `pnpm run build`，输出目录 `dist`；非 `main` 分支/PR 可生成预览并由 Cloudflare GitHub App 评论预览链接。仓库不包含部署工作流或部署工具配置。
+- `SITE_URL` 在 Cloudflare Pages 项目构建环境中设置；当前值待维护者确定，本地/CI 未设置时回退 `https://example.com`。生产构建不单独运行 `pnpm test`，测试由合并前的必需 CI 检查 `Verify site` 负责。
+- 预览访问保护（Cloudflare Access）当前待配置；当前没有为本站点保留的 Access 应用。
+- 不要把凭据、token、Access 白名单或部署密钥写进仓库文件、技能或 PR。
 
 ## 校验与质量门槛
 

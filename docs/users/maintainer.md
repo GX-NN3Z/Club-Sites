@@ -20,7 +20,7 @@
 | 模板/组件             | `src/site/templates/`、`src/site/components/`、`src/site/layouts/`、`src/site/partials/`、`src/site/styles/`；社团覆盖 `src/clubs/{club}/templates/`、`components/` | 模板只接收 `PageContext`，不查询集合、不读路由参数、不拼物理路径、不调用 `render`；社团模板只能覆盖契约内模板；社团专属组件不进组件表/MDX                                                                                                                               |
 | 路由/静态页           | `src/pages/index.astro`、`about.astro`、`404.astro`、`[...path].astro`、`sitemap.xml.ts`、`robots.txt.ts`                                                           | 极薄路由；路由枚举来自 `SiteModel`；404 固定 `noindex`、无 canonical、不入 sitemap；sitemap 复用 `model.routes` 并排除 `not-found`                                                                                                                                      |
 | 构建                  | `astro.config.ts`、`src/lib/registry-generator.ts`、`scripts/generate-registry.ts`、`scripts/validate.ts`、`package.json`                                           | 配置钩子在生成 registry 前清理过期的 `.mdx` content-modules 缓存，然后生成 `src/generated/registry.ts`；`pnpm check` 做 registry → preflight → `astro check`，`pnpm build` 是 check + 静态构建                                                                          |
-| 部署                  | `wrangler.jsonc`、Cloudflare Workers Builds 设置（外部）                                                                                                            | Cloudflare Workers（Static Assets）生产部署与 PR 预览；详见 [部署与预览](#部署与预览)                                                                                                                                                                                   |
+| 部署                  | `.github/workflows/`（仅 CI/CodeQL）与 Cloudflare Pages 外部设置                                                                                                    | Cloudflare Pages 自动部署与 PR 预览（项目待维护者连接）；详见 [部署与预览](#部署与预览)                                                                                                                                                                                 |
 
 - `src/generated/registry.ts` 是自动生成物，**不要手改**；`pnpm check` 或 Astro 配置钩子会重新生成它，并对模板/组件/覆盖做双向 Props 兼容检查。
 - 站点模板集是闭合的：`src/site/templates/` 中契约之外的模板会在 preflight（`TEMPLATE_UNKNOWN`）和 registry 生成阶段被拒绝；`index`/`about`/`not_found` 不可被社团覆盖，`not_found` 是必填模板。
@@ -39,7 +39,7 @@
 | AI 助手（维护者明确委托） | 按委托改契约、模板、组件、文档；可开 PR；站点页与社团 about 仅在明确委托时可做                                                                                         | 不改变 PR/审查/合并规则；不直推 `main`、不合并、不跳过 CI                                                                                                                                 |
 | 内容审查                  | 只做内容事实/文风结论                                                                                                                                                  | AI 不能充当内容审查者；人工审查结论必须记录在 PR 中                                                                                                                                       |
 
-- 角色是职责划分，不是 GitHub 权限的自动映射。仓库协作者 write、GitHub 分支保护、Cloudflare Workers Builds 的 Worker/构建环境与 Access 均由维护者在 GitHub/Cloudflare 设置中手工配置，不在仓库文件中。
+- 角色是职责划分，不是 GitHub 权限的自动映射。仓库协作者 write、GitHub 分支保护、Cloudflare Pages 的 GitHub App 连接、构建环境与预览访问保护均由维护者在 GitHub/Cloudflare 设置中手工配置，不在仓库文件中。
 - 站点页与社团 about 是维护者操作：内容创作者不改它们，AI 仅在维护者明确委托时可协助；社团新增/移除由维护者执行。分支上，社团 about 属于社团内容改动（`club/<slug>`），站点页属于站点级维护改动（`maint/<topic>`）；PR 类型仍按改动文件判断（见下）。
 - 内容审查者与批准：内容审查者不合并 PR；当前单协作者下分支保护暂不要求必需批准，恢复 1 个必需批准后，**有 write 权限时，其 GitHub Approve 可计入该批准**；没有 write 权限或没有 GitHub 账号时，其结论只作为内容审查记录，由维护者记录并给出 GitHub 必需批准。维护者始终做技术审查并执行合并；如果内容审查者的 Approve 已经满足必需批准，维护者完成技术审查后即可合并，不必再点第二个 Approve。
 - 没有 CODEOWNERS：内容审查者由 [PR 模板](../../.github/pull_request_template.md) 指定并记录结论，不通过 GitHub code owners 或 `CODEOWNERS` 文件。
@@ -125,7 +125,7 @@ git worktree add -b maint/topic ../club-site-maint-topic origin/main
 | 社团覆盖/专属组件                           | `clubs/{club}/components/`                                                                                                     | `add-component`、[组件指南](../COMPONENT_GUIDE.md)                                                 | 覆盖必须是已有全站组件，不能删必填 prop/改类型/改语义；专属组件不进组件表/MDX，只供社团模板直接 import                                                                                            |
 | 新增/覆盖模板                               | `src/site/templates/`、`clubs/{club}/templates/`                                                                               | [模板指南](../TEMPLATE_GUIDE.md)                                                                   | 站点模板集闭合，额外模板报 `TEMPLATE_UNKNOWN`；社团只能覆盖契约内模板；`index`/`about`/`not_found` 不可覆盖；新增 type 需要详情+列表两个模板                                                      |
 | 契约/路由/loader/SEO/校验改动               | `src/schemas/**`、`src/lib/**`、`src/pages/**`、测试                                                                           | [DESIGN.md](../DESIGN.md)、四篇主题指南                                                            | 属于契约或行为变更，需同步测试、文档与 skills；版本升级按契约变更处理                                                                                                                             |
-| 部署/workflow/依赖                          | `.github/workflows/**`、`wrangler.jsonc`、`spec/`、`package.json` 等                                                           | [spec](../../spec/spec-process-cicd-repository-automation.md)、[部署与预览](#部署与预览)           | 先更新 spec；本地 actionlint；Dependabot 管依赖更新；不要为 actionlint/wrangler 新增 npm 依赖                                                                                                     |
+| 部署/workflow/依赖                          | `.github/workflows/**`、`spec/`、`package.json` 等                                                                             | [spec](../../spec/spec-process-cicd-repository-automation.md)、[部署与预览](#部署与预览)           | 先更新 spec；本地 actionlint；Dependabot 管依赖更新；不要为 actionlint 新增 npm 依赖                                                                                                              |
 
 通用规则：
 
@@ -144,64 +144,64 @@ git worktree add -b maint/topic ../club-site-maint-topic origin/main
 
 ## 部署与预览
 
-部署使用 **Cloudflare Workers（Static Assets）+ Cloudflare Workers Builds（GitHub App 集成）**。Worker 名 `club-sites`，生产分支 `main`；仓库根目录 [wrangler.jsonc](../../wrangler.jsonc) 声明 Worker 名、静态资源目录、404 处理、workers.dev 与预览。GitHub Actions 只运行 CI 与 CodeQL，不再有 Deploy 工作流，也不在 GitHub 保存 `CLOUDFLARE_API_TOKEN`。行为规范见 [GitHub 自动化规范](../../spec/spec-process-cicd-repository-automation.md)。
+目标平台是 **Cloudflare Pages**，由维护者通过 Cloudflare GitHub App 连接本仓库并配置自动构建。当前 Pages 项目尚未接入；仓库内没有 GitHub Actions Deploy 工作流，GitHub Actions 只运行 CI 与 CodeQL。行为规范见 [GitHub 自动化规范](../../spec/spec-process-cicd-repository-automation.md)。
 
-### 部署流程
+### 部署流程（Pages 项目连接后）
 
-| 环境       | 触发                      | 步骤                                                                              | 结果                                                                              |
-| ---------- | ------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Production | push 到 `main`            | Cloudflare Workers Builds 安装冻结依赖 → `pnpm run build` → `npx wrangler deploy` | 发布到 `https://club-sites.n2567347413.workers.dev`；部署完成前保留上一个成功版本 |
-| Preview    | push 到非 `main` 仓库分支 | 安装 → `pnpm run build` → `npx wrangler preview`                                  | 生成受 Access 保护的 Preview；Cloudflare GitHub App 在 PR 评论 Preview URL        |
+| 环境       | 触发                | 步骤                                                            | 结果                                                            |
+| ---------- | ------------------- | --------------------------------------------------------------- | --------------------------------------------------------------- |
+| Production | push 到 `main`      | Cloudflare Pages 安装冻结依赖 → `pnpm run build` → 发布 `dist/` | 发布到 Pages 生产域名（待配置）；Pages 保留上一次成功部署       |
+| Preview    | 非 `main` 分支 / PR | Cloudflare Pages 安装冻结依赖 → `pnpm run build` → 生成预览     | 由 Cloudflare GitHub App 评论预览链接；预览访问保护待维护者配置 |
 
-- 生产与 Preview Base 的构建环境变量 `SITE_URL` 在 Cloudflare Workers Builds 中设置；当前生产地址为 `https://club-sites.n2567347413.workers.dev`。本地与 CI 未设置 `SITE_URL` 时回退 `https://example.com`，不作为生产地址。
-- `wrangler.jsonc` 的 `assets.directory` 指向 `./dist`，`not_found_handling` 使用 `404-page`；`workers_dev` 启用生产 workers.dev 地址，`preview_urls` 启用 Preview workers.dev 地址；`previews: {}` 供 `npx wrangler preview` 使用。
-- 构建命令当前为 `pnpm run build`（含 `pnpm check`，不单独运行 `pnpm test`）；生产合并前由必需 CI 检查 `Verify site` 执行测试与构建。若需要独立的生产测试门槛，需在 Cloudflare 构建命令中加入 `pnpm test &&`。
-- 构建使用 Node 24；`package.json` 的 `packageManager` 固定 `pnpm@10.15.1`，与 CI 一致。Wrangler 由 Cloudflare 构建通过 `npx wrangler` 下载，不在 npm 依赖中新增。
-- 生产与预览的并发由 Cloudflare Workers Builds 管理；Cloudflare 在部署完成前保留最后一个成功部署。
-- 预览评论由 Cloudflare GitHub App 创建/更新，不再由 GitHub Actions 写评论，也没有隐藏标记。预览 URL 出现在公开 PR 评论中，但仍受 Access 保护。
+- Pages 项目由维护者通过 Cloudflare GitHub App 连接；生产分支 `main`，构建命令 `pnpm run build`，输出目录 `dist`。这些设置不在仓库文件中。
+- 连接后，Cloudflare Pages 的构建环境变量 `SITE_URL` 用来指定生产 URL；当前值待维护者确定。本地与 CI 未设置时回退 `https://example.com`，不作为生产地址。
+- 仓库不保存 `CLOUDFLARE_API_TOKEN`、部署变量或 secret；不要在仓库或 PR 中保存凭据。
+- 生产构建当前不单独运行 `pnpm test`；合并前的必需 CI 检查 `Verify site` 负责测试与构建。
+- `package.json` 的 `packageManager` 固定 `pnpm@10.15.1`，与 CI 一致。
+- 预览访问保护（Cloudflare Access）当前未配置；维护者连接 Pages 项目后按需配置。预览不是合并门槛。
+- 当前仓库为公开仓库；`main` 要求 PR、必需检查 `Verify site`、分支最新、禁止强推/删除、管理员不可绕过；当前单协作者下必需批准为 0，加入第二个维护者/审查者后设为 1。
 
 ### 必须配置的设置（不在仓库文件中）
 
-| 范围       | 设置          | 当前值/说明                                                                                              |
-| ---------- | ------------- | -------------------------------------------------------------------------------------------------------- |
-| Cloudflare | Worker        | `club-sites`；GitHub 仓库通过 Cloudflare Workers & Pages GitHub App 连接                                 |
-| Cloudflare | 生产分支      | `main`                                                                                                   |
-| Cloudflare | 构建/部署命令 | Production：`pnpm run build` → `npx wrangler deploy`；Preview：`pnpm run build` → `npx wrangler preview` |
-| Cloudflare | 构建环境变量  | Production 与 Preview Base 的 `SITE_URL` 均为生产 URL                                                    |
-| Cloudflare | Access        | Worker 的 `preview_worker` 目标；仅允许当前 Cloudflare 账号成员                                          |
-| GitHub     | 分支保护      | 必需 PR、必需检查 `Verify site`、分支最新、禁止强推/删除、管理员不可绕过；当前必需批准为 0               |
+| 范围       | 设置             | 当前值/说明                                                                                |
+| ---------- | ---------------- | ------------------------------------------------------------------------------------------ |
+| Cloudflare | Pages 项目       | 待维护者通过 Cloudflare GitHub App 连接本仓库                                              |
+| Cloudflare | 生产分支         | `main`                                                                                     |
+| Cloudflare | 构建命令 / 输出  | 构建命令 `pnpm run build`；输出目录 `dist`                                                 |
+| Cloudflare | 构建环境变量     | `SITE_URL`；当前待配置                                                                     |
+| Cloudflare | Preview 访问保护 | 待维护者配置（Cloudflare Access）                                                          |
+| GitHub     | 分支保护         | 必需 PR、必需检查 `Verify site`、分支最新、禁止强推/删除、管理员不可绕过；当前必需批准为 0 |
 
-- 这些设置由维护者在 GitHub/Cloudflare 中手工维护；仓库不保存 Cloudflare API token、GitHub Actions 部署变量或 secret。Cloudflare Builds 使用自己的构建令牌。
+- 这些设置由维护者在 GitHub/Cloudflare 中手工维护；仓库不保存 Cloudflare API token、GitHub Actions 部署变量或 secret；当前也没有 Deploy 工作流。
 - GitHub 侧还需只给可信协作者 write 权限、启用 Actions 与 CodeQL code scanning / Dependabot 安全更新；分支保护见[分支保护清单](#分支保护清单main)。
-- 当前仓库为公开仓库。Preview 访问仅允许当前 Cloudflare 账号成员；邮箱 One-time PIN 白名单尚未配置，无 Cloudflare 账号的内容审查者请由维护者提供文件或截图审查。
-- 生产 workers.dev 地址保持公开；Access 只保护 `preview_worker`，不保护生产。
+- 当前仓库为公开仓库。Pages 预览访问保护尚未配置；需要查看预览的审查者可先由维护者提供文件/截图。
+- Pages 生产域名将在项目连接后由维护者配置；当前没有已配置的 Pages 生产 URL。
 
 ### 预览访问（Cloudflare Access）
 
-- Access 应用 `club-sites - Cloudflare Workers` 以 `preview_worker` 目标保护该 Worker 的预览；策略只允许当前 Cloudflare 账号成员，登录方式为 Cloudflare 账号。
-- 邮箱 One-time PIN 白名单尚未配置；要支持无 Cloudflare 账号的内容审查者，需要维护者在 Cloudflare 添加 One-time PIN 身份提供方并把邮箱加入 Access 策略/应用白名单（手工维护，不通过 workflow）。当前请用文件/截图审查，或维护者使用自己的 Cloudflare 账号查看。
-- 预览 URL 由 Cloudflare 默认 `X-Robots-Tag: noindex` 和 Access 保护；不再是 Cloudflare Pages 的预览。
-- 预览不是合并门槛：必需检查是 CI 的 `Verify site`。但维护者在合并内容 PR 前仍应检查预览中的内容。
+- 当前没有为本站点配置 Cloudflare Access 应用；预览访问保护待维护者配置。
+- 维护者在 Pages 项目连接后，可按需为 Pages 预览配置 Cloudflare Access 和允许的访问者；仓库 workflow 不创建或修改 Access。
+- 在 Access 配置前，Pages 预览可能公开可访问；分享预览链接前请确认维护者已完成保护配置。
+- 预览不是合并门槛：必需检查是 CI 的 `Verify site`。但维护者在合并内容 PR 前仍应检查预览中的内容（或使用维护者提供的文件/截图）。
 
 ### 失败处理与回滚
 
 - **CI 失败**：`Verify site` 失败时先按 Actions 日志修复；CI 是合并门槛。
-- **Cloudflare 构建失败**：在 Cloudflare Worker → Builds 查看构建日志；修复后 push（通过 PR）或重新触发构建。生产失败时 Cloudflare 保留上一个成功部署。
-- **依赖安装/构建失败**：检查 `pnpm-lock.yaml`、`packageManager`、`wrangler.jsonc` 与构建命令；不要通过修改 `main` 直推修复。
-- **预览没有 URL / 评论未出现**：检查 Workers Builds 的 Preview 是否启用、Access 应用是否覆盖该 Worker、Cloudflare GitHub App 是否有 PR 读权限；Cloudflare 只在构建有 Preview URL 时评论。
-- **预览打不开**：确认访问者的 Cloudflare 账号是否为当前账号成员；当前未配置邮箱 OTP 白名单。没有权限时改用维护者提供的文件/截图。
-- **生产部署失败**：检查构建日志、`wrangler.jsonc`、Worker 与 Access 设置；在 Cloudflare 控制台重试/重新部署，或通过 PR 推送修复到 `main`。
-- **回滚**：在 Cloudflare Worker → Deployments 选择上一个成功版本回滚；修复后通过 PR 重新部署。不要绕过分支保护。
-- **直接推送到 `main`**：若保护配置失效导致直接推送，Cloudflare Workers Builds 仍可能构建/部署；按事件处理：恢复分支保护、审查已部署的修订，再决定是否需要回滚。
+- **Cloudflare Pages 构建失败**：在 Pages 项目 → Deployments 查看构建日志；检查 `pnpm-lock.yaml`、`package.json`、构建命令与输出目录；修复后通过 PR 推送。
+- **预览没有 URL / 评论未出现**：检查 Pages 项目是否已连接、预览构建是否启用、Cloudflare GitHub App 是否有 PR 读权限；当前 Pages 项目未接入时不会有预览。
+- **预览访问不受保护**：在 Pages 项目配置 Cloudflare Access；仓库不自动修改。
+- **生产部署失败**：检查 Pages 项目构建日志与设置；Pages 保留上一次成功部署；在 Pages 控制台重试或通过 PR 重新部署。
+- **回滚**：在 Pages 项目 → Deployments 选择之前的成功部署回滚；修复后通过 PR 重新部署。不要绕过分支保护。
+- **直接推送到 `main`**：若保护配置失效导致直接推送，Pages 自动构建仍可能触发；按事件处理：恢复分支保护、审查已部署的修订，再决定是否需要回滚。
 
 ## 安全边界
 
-- **Cloudflare Workers Builds 由 Cloudflare 管理的构建令牌部署**：仓库不保存 `CLOUDFLARE_API_TOKEN`；Wrangler 由 Cloudflare 构建通过 `npx wrangler` 下载，不在 npm 依赖中新增。
-- 仍应只把 write 权限授予可信协作者：同仓库分支（包括 Dependabot 分支）会触发 Cloudflare Preview 构建，运行该分支的构建代码。维护者必须审查 PR 对可执行内容的改动，尤其是 `.github/workflows/`、`package.json`、`scripts/`、`astro.config.ts`、`wrangler.jsonc`、`src/lib/**` 等；不能因为 PR 标为内容 PR 就跳过这些审查。
-- fork PR 不在本仓库分支上，不会触发本仓库的 Workers Builds；仓库内分支会触发 Preview，预览受 Access 保护。
-- Cloudflare Access 策略/白名单、Worker 与构建环境在 Cloudflare 设置中手工维护；不写入仓库、skills、PR 评论或提交。不要打印或转发凭据。
-- 仓库按公开仓库使用：PR 描述、PR 评论（包括 Cloudflare GitHub App 的 Preview 评论）与 diff 对公众可见；预览页面本身由 Cloudflare Access 保护。不要在公开 PR 评论、描述或提交里写邮箱、Access 白名单、token、部署密钥或敏感内容。
-- 内容审查者、PR 提交者和维护者都应确认预览是 Access 保护的 Preview，不是生产站点；预览链接会出现在公开 PR 评论中，但预览内容不要当作公开内容传播，也不要绕过 Access。
+- **Cloudflare Pages 由维护者连接与配置**：仓库不保存 `CLOUDFLARE_API_TOKEN`、部署变量或 secret；没有 GitHub Actions Deploy 工作流。
+- 仍应只把 write 权限授予可信协作者：连接 Pages 项目后，Cloudflare Pages 的预览构建会运行分支上的构建代码。维护者必须审查 PR 对可执行内容的改动，尤其是 `.github/workflows/`、`package.json`、`scripts/`、`astro.config.ts`、`src/lib/**` 等；不能因为 PR 标为内容 PR 就跳过这些审查。
+- fork/外部 PR 是否生成 Pages 预览以 Cloudflare Pages 项目设置为准；不要假设预览默认私有。
+- Cloudflare Pages 项目、构建环境与预览访问保护在 Cloudflare 设置中手工维护；不写入仓库、skills、PR 评论或提交。不要打印或转发凭据。
+- 仓库按公开仓库使用：PR 描述、PR 评论（包括 Cloudflare Pages GitHub App 的预览评论）与 diff 对公众可见；预览访问保护当前待配置。不要在公开 PR 评论、描述或提交里写邮箱、Access 白名单、token、部署密钥或敏感内容。
+- 内容审查者、PR 提交者和维护者都应确认预览是否已受保护，不要将未受保护的预览当作生产站点或公开传播。
 
 ## 文档与 skills 同步
 
@@ -233,9 +233,9 @@ git worktree add -b maint/topic ../club-site-maint-topic origin/main
 | `pnpm validate` / `pnpm check:examples` | 仅运行 preflight 的独立命令（`scripts/validate.ts` → `astro sync`；示例始终参与校验） | 需要单独复现 preflight 诊断时                                          |
 | `pnpm dev`                              | 本地开发预览；Astro 配置钩子会自动生成 registry                                       | 本地检查页面与内容渲染                                                 |
 
-- **CI**：`.github/workflows/ci.yml` 在 push/PR 到 `main`、每周计划与手动触发时执行 `pnpm check`、`pnpm test`、`pnpm build`；必需检查名是 `Verify site`。CodeQL 由 `.github/workflows/codeql.yml` 单独运行；部署由 Cloudflare Workers Builds 负责。
+- **CI**：`.github/workflows/ci.yml` 在 push/PR 到 `main`、每周计划与手动触发时执行 `pnpm check`、`pnpm test`、`pnpm build`；必需检查名是 `Verify site`。CodeQL 由 `.github/workflows/codeql.yml` 单独运行；部署由 Cloudflare Pages 的 GitHub App 集成负责（Pages 项目待配置）。
 - **提交钩子**：`pnpm install` 通过 `prepare` 启用 `.githooks`（已有克隆可运行 `pnpm run hooks:install`）。pre-commit 依次检查暂存媒体的 `.gitallowed` 白名单、拒绝达到或超过 25 MiB 的文件，再由 lint-staged 跑 Prettier。不要使用 `--no-verify` 绕过；钩子不替代 `pnpm check`/`pnpm test`。媒体规则见 [资源指南](../ASSET_GUIDE.md)。
-- **新增 npm 依赖**：部署使用 Cloudflare Workers Builds 的 `npx wrangler`，不在仓库新增 Wrangler 依赖；actionlint 在本地安装使用。依赖升级按契约变更处理，Dependabot 负责提案，仍需 CI 与人工审查。
+- **新增 npm 依赖**：部署使用 Cloudflare Pages 的自动构建，不在仓库新增部署依赖；actionlint 在本地安装使用。依赖升级按契约变更处理，Dependabot 负责提案，仍需 CI 与人工审查。
 - **不手改 registry**：`src/generated/registry.ts` 由 `pnpm check`/配置钩子生成；如生成失败，先修复契约/模板/组件，而不是手改生成物。
 
 ## 合并前检查清单

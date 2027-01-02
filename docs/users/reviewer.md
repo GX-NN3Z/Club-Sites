@@ -36,8 +36,8 @@
 - 维护者或 PR 作者会在 [PR 模板](../../.github/pull_request_template.md) 的「内容审查者」一栏填写你的姓名和 GitHub 账号（如有）；无 GitHub 账号时说明并联系维护者代记结论。
 - 维护者会告诉你 PR 链接、需要审查的改动，以及可用的预览链接。你不需要仓库权限，也不需要先注册 GitHub。
 - 有 GitHub 账号：可以直接查看 PR 的 diff、评论；如果需要渲染效果，再使用 Cloudflare Preview。本仓库是公开仓库，有 GitHub 账号即可查看与评论；write 权限可选。
-- 无 GitHub 账号：当前 Cloudflare Access 只允许 Cloudflare 账号成员访问预览，邮箱 One-time PIN 白名单尚未配置；请让维护者提供文件或截图供你审查。你的结论发给维护者，由维护者记录到 PR 模板。
-- Cloudflare Workers Builds 会为仓库内的非 `main` 分支生成预览（包括 Dependabot 分支）；fork PR 不在本仓库分支上，不会获得本仓库的预览。需要查看这类 PR 时，请维护者提供文件或本地预览结果。
+- 无 GitHub 账号：当前没有为站点配置 Cloudflare Access 预览保护；请让维护者提供文件或截图供你审查。你的结论发给维护者，由维护者记录到 PR 模板。
+- Cloudflare Pages 的 GitHub App 连接后，可为非 `main` 分支/PR 生成预览（Pages 项目当前待维护者配置）；当前没有可用的 Pages 预览。需要查看时，请维护者提供文件或本地预览结果。
 
 ## 如何看内容
 
@@ -49,13 +49,13 @@
 
 ### 无 GitHub 账号或需要看渲染：用 Cloudflare 预览
 
-1. 从 PR 评论或维护者那里取得 Preview 链接；Cloudflare GitHub App 会在 PR 上评论构建状态与 Preview URL，后续推送会更新同一个 Preview。
-2. 打开链接后，如果出现 Cloudflare Access 登录页，当前只允许当前 Cloudflare 账号成员登录；维护者可以用自己的 Cloudflare 账号查看。邮箱 One-time PIN 白名单尚未配置，无账号的审查者请让维护者提供文件或截图。
-3. 核对 PR 的最新提交与 Cloudflare 评论中的构建状态、Preview URL 是否对应你要审查的版本。
-4. 预览受 Cloudflare Access 保护；Cloudflare Workers Preview 默认返回 `X-Robots-Tag: noindex`（平台默认，不是仓库代码注入），它不是生产站点。Access 策略和邮箱白名单由维护者手工维护，仓库 workflow 不会修改 Access。
+1. Pages 项目连接后，从 PR 评论或维护者那里取得预览链接；Cloudflare Pages GitHub App 会在 PR 上评论构建状态与预览 URL。当前 Pages 项目尚未接入时不会有预览。
+2. 当前没有为站点配置 Cloudflare Access 预览保护；预览访问保护待维护者配置。没有可用预览时，请让维护者提供文件或截图。
+3. 核对 PR 的最新提交、Cloudflare Pages 评论中的构建状态与预览 URL 是否对应你要审查的版本。
+4. Cloudflare Pages 预览默认返回 `X-Robots-Tag: noindex`（平台默认，不是仓库代码注入），它不是生产站点；预览访问保护当前待配置。Access 策略由维护者手工维护，仓库 workflow 不会修改 Access。
 5. 无法打开、未收到验证码或需要看 fork/Dependabot PR 时，联系维护者；无 GitHub 账号不构成审查障碍。
 
-> 仓库按公开仓库使用：PR、PR 评论（包括 Cloudflare GitHub App 自动贴的 Preview 评论）对公众可见；预览内容本身由 Cloudflare Access 保护。不要把邮箱、Access 白名单、token 或敏感内容写进公开 PR 评论或描述；发现敏感信息时联系维护者处理。
+> 仓库按公开仓库使用：PR、PR 评论（包括 Cloudflare Pages GitHub App 自动贴的预览评论）对公众可见；预览访问保护当前待配置。不要把邮箱、Access 白名单、token 或敏感内容写进公开 PR 评论或描述；发现敏感信息时联系维护者处理。
 
 ## 审查清单
 
