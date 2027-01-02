@@ -560,10 +560,7 @@ describe('vertical slice build', () => {
 
     for (const file of pages) {
       const html = await readFile(file, 'utf8');
-      const withoutStyles = html
-        .replace(/<style[^>]*>[\s\S]*?<\/style>/g, '')
-        .replace(/<script[^>]*>[\s\S]*?<\/script>/g, '');
-      const levels = [...withoutStyles.matchAll(/<h([1-6])\b/g)].map((match) => Number(match[1]));
+      const levels = [...html.matchAll(/<h([1-6])\b/g)].map((match) => Number(match[1]));
       expect(
         levels.filter((level) => level === 1),
         file,
@@ -677,8 +674,9 @@ describe('vertical slice build', () => {
     // no-trailing-slash form while the base root keeps `/`.
     const origin = 'https://example.com';
     const sitemapPaths = locs.map((loc) => {
-      expect(loc.startsWith(origin)).toBe(true);
-      return loc.slice(origin.length);
+      const url = new URL(loc);
+      expect(url.origin).toBe(origin);
+      return `${url.pathname}${url.search}${url.hash}`;
     });
     const distRoot = join(tempRoot, 'dist');
     const pagePaths = (await htmlFiles(distRoot))
