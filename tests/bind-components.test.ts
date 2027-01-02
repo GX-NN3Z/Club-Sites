@@ -19,12 +19,10 @@ function makeBound() {
   const components = Object.fromEntries(
     componentNames.map((name) => [
       name,
-      createComponent(
-        ((_result: any, props: any) => {
-          captured[name] = props;
-          return null;
-        }) as unknown as AstroComponentFactory,
-      ),
+      createComponent(((_result: any, props: any) => {
+        captured[name] = props;
+        return null;
+      }) as unknown as AstroComponentFactory),
     ]),
   );
   const bound = bindComponents({
@@ -71,6 +69,11 @@ describe('bindComponents', () => {
     await renderBound(bound.Hero as any, {
       title: '开放日',
       cover: { src: 'cover.png', alt: '封面' },
+      background: { src: 'site:brand/hero-ribbon.webp', alt: '' },
+      backgroundSize: 'contain',
+      backgroundPosition: 'right',
+      backgroundMaxWidth: '32rem',
+      backgroundOpacity: 0.9,
       actions: [{ label: '查看', to: { to: 'site-about' } }],
     });
     expect(captured.Hero.cover).toMatchObject({
@@ -78,9 +81,16 @@ describe('bindComponents', () => {
       src: 'resolved:cover.png',
       alt: '封面',
     });
-    expect(captured.Hero.actions).toEqual([
-      { label: '查看', to: '/resolved/site-about' },
-    ]);
+    expect(captured.Hero.background).toMatchObject({
+      kind: 'image',
+      src: 'resolved:site:brand/hero-ribbon.webp',
+      alt: '',
+    });
+    expect(captured.Hero.backgroundSize).toBe('contain');
+    expect(captured.Hero.backgroundPosition).toBe('right');
+    expect(captured.Hero.backgroundMaxWidth).toBe('32rem');
+    expect(captured.Hero.backgroundOpacity).toBe(0.9);
+    expect(captured.Hero.actions).toEqual([{ label: '查看', to: '/resolved/site-about' }]);
   });
 
   it('passes Image width/height through the boundary component', async () => {

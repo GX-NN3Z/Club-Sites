@@ -3,12 +3,15 @@ import type { ResolvedTheme, ResolvedSeo } from '../../schemas/page-meta';
 import type { ResolvedNav, SiteView } from '../../schemas/template-props';
 import SiteHeader from '../partials/SiteHeader.astro';
 import SiteFooter from '../partials/SiteFooter.astro';
-import '@fontsource/zcool-qingke-huangyou/400.css';
-import '@fontsource/noto-sans-sc/400.css';
-import '@fontsource/noto-sans-sc/500.css';
-import '@fontsource/noto-sans-sc/700.css';
 import '../styles/site.css';
 import '../styles/components.css';
+
+// Production font subsets are injected after the build (post-build scan); the
+// source-scan files imported here are only used by the dev server.
+const fontPreloads: readonly string[] = import.meta.env.DEV
+  ? (await import('../../generated/fonts/preloads')).fontPreloads
+  : [];
+if (import.meta.env.DEV) await import('../../generated/fonts/styles.css');
 
 interface Props {
   site: SiteView;
@@ -78,6 +81,10 @@ const cssVars = [
     <title>{seo.title}</title>
     <meta name="description" content={seo.description} />
     <meta name="theme-color" content={theme.primary} />
+    <!--club-site-fonts-->
+    {fontPreloads.map((href) => (
+      <link rel="preload" href={href} as="font" type="font/woff2" crossorigin />
+    ))}
     {seo.noindex && <meta name="robots" content="noindex" />}
     {canonical && <link rel="canonical" href={canonical} />}
     {site.icon && <link rel="icon" href={site.icon} />}

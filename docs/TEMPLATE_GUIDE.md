@@ -48,7 +48,7 @@ const actions = [
 
 ## 布局与具名 slot
 
-- `BaseLayout` 的 Props 为 `{ site, seo, theme, nav?, noCanonical? }`（`nav` 默认 `site.nav`）。它渲染 `SiteHeader`/`SiteFooter` partial，引入 `src/site/styles/site.css` 与 `components.css`，并把主题变量（含 `--color-on-primary`/`--color-on-accent` 与 `theme-color`）注入页面。
+- `BaseLayout` 的 Props 为 `{ site, seo, theme, nav?, noCanonical? }`（`nav` 默认 `site.nav`）。它渲染 `SiteHeader`/`SiteFooter` partial，引入 `src/site/styles/site.css` 与 `components.css`，并把主题变量（含 `--color-on-primary`/`--color-on-accent` 与 `theme-color`）注入页面。字体不在模板里手写：开发时从 `src/generated/fonts/` 动态引入字体 CSS 与 preload 列表；构建后由 Astro 集成在 `<head>` 的 `<!--club-site-fonts-->` 占位处注入生产字体子集、preload 与内联 `@font-face`（详见 `docs/DESIGN.md` 决策 64）。
 - 具名 slot：
   - `subheader`：在页头之后、`<main>` 之前，用于社团二级导航（`ClubSubnav`）等；
   - `hero`：在 `<main>` 内、`.page-content` 之前，用于通栏 Hero；
@@ -83,5 +83,6 @@ const actions = [
 
 - 每个输出页面恰好一个 `<h1>` 且 h1–h6 不跳级。默认社团模板都传 `pageHeading={false}` 并自带唯一 `<h1>`：`club_index` 与各类型列表用 `Hero`；`club_activity` 由 `EventDetail` 头部输出；`club_workshop` 由 `WorkDetail` 头部输出；`club_gallery` 在模板头部输出；`club_about` 在侧栏 `profile__name` 输出，正文保留 `<h2>关于 {club.name}</h2>`。类型列表在列表前输出 `<h2>全部{data.meta.pluralLabel}</h2>`；`ClubLayout pageHeading` 默认值仅作覆盖兜底。
 - 模板中的 `Hero` 默认 `headingLevel: 1`（渲染 `<h1>`）；MDX 正文中的 `Hero` 必须 `headingLevel={2}`（渲染 `<h2>`），正文标题从 `##` 开始且不得跳级。
+- 模板中的 `Hero` 可传 `background`（`ImageRef`）及 `backgroundSize`/`backgroundPosition`/`backgroundMaxWidth`/`backgroundMaxHeight`/`backgroundOpacity` 使用图片背景；背景图是 `aria-hidden` 装饰层，不影响标题层级与页面结构。字段与尺寸语义见 [组件指南](COMPONENT_GUIDE.md)。
 - 页面上下文中的 `headings` 是 `{ depth, slug, text }[]`（来自 MDX 渲染结果）。活动详情右侧的 TOC 约定为 `<nav class="toc" id="toc" aria-label="本页目录">`，链接 `href="#{heading.slug}"`，只展示 depth 2/3 的标题；窄屏隐藏；脚本用 `IntersectionObserver` 为当前标题链接设置 `aria-current="location"`（无 JS 时目录仍是无障碍链接列表）。
 - `TOC` 只依赖页面上下文数据与正文标题，模板不要自己解析 Markdown 或拼 slug。

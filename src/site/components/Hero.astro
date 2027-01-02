@@ -3,10 +3,56 @@ import Image from './Image.astro';
 import type { ResolvedHeroProps } from '../../schemas/component-props';
 
 type Props = ResolvedHeroProps;
-const { title, subtitle, cover, actions = [], headingLevel = 1 } = Astro.props;
+const {
+  title,
+  subtitle,
+  cover,
+  background,
+  backgroundSize = 'cover',
+  backgroundPosition = 'center',
+  backgroundMaxWidth,
+  backgroundMaxHeight,
+  backgroundOpacity,
+  actions = [],
+  headingLevel = 1,
+} = Astro.props;
+
+const backgroundVars = background
+  ? [
+      `--hero-bg-fit:${backgroundSize === 'auto' ? 'scale-down' : backgroundSize}`,
+      `--hero-bg-position:${backgroundPosition}`,
+      `--hero-bg-align-v:${
+        backgroundPosition.includes('top')
+          ? 'flex-start'
+          : backgroundPosition.includes('bottom')
+            ? 'flex-end'
+            : 'center'
+      }`,
+      `--hero-bg-align-h:${
+        backgroundPosition.includes('left')
+          ? 'flex-start'
+          : backgroundPosition.includes('right')
+            ? 'flex-end'
+            : 'center'
+      }`,
+      backgroundMaxWidth ? `--hero-bg-max-width:${backgroundMaxWidth}` : undefined,
+      backgroundMaxHeight ? `--hero-bg-max-height:${backgroundMaxHeight}` : undefined,
+      backgroundOpacity !== undefined ? `--hero-bg-opacity:${backgroundOpacity}` : undefined,
+    ]
+      .filter((value): value is string => value !== undefined)
+      .join(';')
+  : undefined;
 ---
 
-<section class="hero">
+<section
+  class:list={['hero', { 'hero--with-background': Boolean(background) }]}
+  style={backgroundVars}
+>
+  {background && (
+    <div class="hero__background" aria-hidden="true">
+      <Image image={background} />
+    </div>
+  )}
   <div class="hero__inner">
     <div class="hero-copy">
       {headingLevel === 2 ? <h2>{title}</h2> : <h1>{title}</h1>}

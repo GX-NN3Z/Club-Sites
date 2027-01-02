@@ -16,7 +16,15 @@ const aboutHref = urls.resolve({ to: 'site-about' });
 
 <BaseLayout site={site} seo={seo} theme={theme}>
   <div slot="hero">
-    <Hero title={site.name} subtitle={site.description} />
+    <Hero
+      title={site.name}
+      subtitle={site.description}
+      background={{ src: 'site:brand/hero-ribbon.webp', alt: '' }}
+      backgroundSize="contain"
+      backgroundPosition="right"
+      backgroundMaxWidth="24rem"
+      backgroundOpacity={0.2}
+    />
   </div>
 
   <ClubWall clubs={data.clubs} urls={urls} aboutHref={aboutHref} />

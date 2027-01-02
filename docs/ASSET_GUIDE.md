@@ -49,7 +49,7 @@
 
 - 本地非 SVG 图片走 Astro 图片优化；本地 SVG 以原图 URL 直出 `<img>`（保留可选 `width`/`height`），不经优化管线。
 - 图片附件不参与非图片附件的 `?url&no-inline` glob；`resolveFileRef` 回退到图片 metadata 的 `src`，仍生成下载链接。
-- 构建测试断言 `_astro/` 中每个文件都被至少一个 HTML 或 CSS 引用；字体子集由 CSS 引用；未被引用的原图副本不再保留。
+- 构建测试断言 `_astro/` 中每个文件都被至少一个 HTML 或 CSS 引用；字体子集由页面内联字体 CSS 与 preload 引用（生成在 `generated/fonts/`，不进入 `_astro/`）；未被引用的原图副本不再保留。
 
 ## 附件（attachments）
 

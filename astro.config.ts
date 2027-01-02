@@ -3,6 +3,7 @@ import type { AstroIntegration } from 'astro';
 import { defineConfig } from 'astro/config';
 import mdx from '@astrojs/mdx';
 import { ensureContentModulesFresh } from './src/lib/content-modules-guard';
+import { fontIntegration } from './src/lib/font-integration';
 import { generateRegistry } from './src/lib/registry-generator';
 import { resolveSiteUrl } from './src/lib/site-url';
 
@@ -19,5 +20,5 @@ const registryIntegration: AstroIntegration = {
 
 export default defineConfig({
   site: resolveSiteUrl(),
-  integrations: [mdx(), registryIntegration],
+  integrations: [mdx(), registryIntegration, fontIntegration],
 });

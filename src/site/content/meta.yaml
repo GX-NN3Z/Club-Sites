@@ -1,5 +1,5 @@
-name: 社团展示站
-description: 用内容驱动的社团活动、工作坊与作品展示。
+name: 南宁三中社团站
+description: 南三社团，一站热爱。
 timezone: Asia/Shanghai
 theme:
   primary: '#204bff'
@@ -15,10 +15,10 @@ nav:
   - label: 关于
     to:
       to: site-about
-footer: © 2027 社团展示站
+footer: © 2027 南宁三中社团站
 seo:
-  description: 社团活动、工作坊与作品展示。
+  description: 南宁三中社团活动与文创展示。
   ogImage:
     src: site:brand/og.png
-    alt: 社团展示站图标
+    alt: 南宁三中社团站图标
 externalImageHosts: []

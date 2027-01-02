@@ -1,10 +1,29 @@
 ---
 title: 首页
-summary: 社团展示站首页
+summary: 南宁三中社团站首页：浏览各社团的活动、文创与图库。
 cover:
   src: site:shared/site-cover.png
-  alt: 社团展示站首页封面
+  alt: 南宁三中社团站首页封面
 ---
-欢迎来到社团展示站。这里汇集各个社团的活动与作品。
 
-<Link to={{ to: 'site-about' }}>了解这个站点的规则</Link>
+<Badge text="南宁三中社团站" variant="accent" />
+
+## 一站看遍社团的活动与作品
+
+这里有各个社团的活动、文创与图库，记录活动、展示创意、预览将要售卖的文创、了解接下来社团要举行的活动......尽在于此。
+
+<Tabs
+  tabs={[
+    { label: '活动', content: '社团举办的公开活动与分享。' },
+    { label: '文创', content: '社团创作与制作的文化创意作品。' },
+    { label: '图库', content: '社团作品与活动现场的记录。' },
+  ]}
+/>
+
+<Card
+  title="关于我们"
+  summary="看看这个站点的维护团队以及我们怎样组织社团与内容。"
+  cover={{ src: 'site:shared/site-cover.png', alt: '南宁三中社团站封面' }}
+  to={{ to: 'site-about' }}
+  meta="站点说明"
+/>

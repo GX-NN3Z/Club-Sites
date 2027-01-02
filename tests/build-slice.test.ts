@@ -167,6 +167,11 @@ order: 90
       ASTRO_TELEMETRY_DISABLED: '1',
     };
     delete env.BASE_URL;
+    // Vitest exposes DEV/PROD/SSR on `process.env`; a clean production build
+    // must not inherit them or `import.meta.env.DEV` stays true.
+    delete env.DEV;
+    delete env.PROD;
+    delete env.SSR;
     delete env.MODE;
     delete env.SITE_URL;
     const result = spawnSync(
@@ -295,8 +300,8 @@ describe('vertical slice build', () => {
     expect(entry).toContain('活动 about 条目');
 
     const about = await readPage('about/index.html');
-    expect(about).toContain('关于社团展示站');
-    expect(about).toContain('<title>关于 · 社团展示站</title>');
+    expect(about).toContain('关于南宁三中社团站');
+    expect(about).toContain('<title>关于 · 南宁三中社团站</title>');
     expect(about).not.toContain('活动 about 条目');
 
     const clubAbout = await readPage('robotics/about/index.html');
@@ -507,8 +512,10 @@ describe('vertical slice build', () => {
 
   it('renders site page summaries, favicon, canonical and raster og:image', async () => {
     const home = await readPage('index.html');
-    expect(home).toContain('<title>首页 · 社团展示站</title>');
-    expect(home).toContain('<meta name="description" content="社团展示站首页">');
+    expect(home).toContain('<title>首页 · 南宁三中社团站</title>');
+    expect(home).toContain(
+      '<meta name="description" content="南宁三中社团站首页：浏览各社团的活动、文创与图库。">',
+    );
     expect(home).toContain('<link rel="canonical" href="https://example.com/">');
     expect(home).toContain('<link rel="icon" href="/_astro/icon.');
     expect(home).toMatch(
@@ -518,8 +525,10 @@ describe('vertical slice build', () => {
     expect(home).not.toContain('这段示例正文不应该出现在真实站点中');
 
     const about = await readPage('about/index.html');
-    expect(about).toContain('<title>关于 · 社团展示站</title>');
-    expect(about).toContain('<meta name="description" content="关于社团展示站">');
+    expect(about).toContain('<title>关于 · 南宁三中社团站</title>');
+    expect(about).toContain(
+      '<meta name="description" content="关于南宁三中社团站：站点收录的内容、维护方式与参与投稿的步骤。">',
+    );
   });
 
   it('emits a noindex 404 page without a canonical link and keeps it out of the sitemap', async () => {
@@ -598,18 +607,20 @@ describe('vertical slice build', () => {
   });
 
   it('keeps SEO titles distinct for club, type-list and entry pages', async () => {
-    expect(await readPage('robotics/index.html')).toContain('<title>机器人社 · 社团展示站</title>');
+    expect(await readPage('robotics/index.html')).toContain(
+      '<title>机器人社 · 南宁三中社团站</title>',
+    );
     expect(await readPage('robotics/about/index.html')).toContain(
-      '<title>关于机器人社 · 社团展示站</title>',
+      '<title>关于机器人社 · 南宁三中社团站</title>',
     );
     expect(await readPage('photography/about/index.html')).toContain(
-      '<title>关于摄影社 · 社团展示站</title>',
+      '<title>关于摄影社 · 南宁三中社团站</title>',
     );
     expect(await readPage('robotics/activity/index.html')).toContain(
-      '<title>机器人社活动 · 社团展示站</title>',
+      '<title>机器人社活动 · 南宁三中社团站</title>',
     );
     expect(await readPage('robotics/activity/open-day/index.html')).toContain(
-      '<title>机器人开放日 · 社团展示站</title>',
+      '<title>机器人开放日 · 南宁三中社团站</title>',
     );
 
     const activityList = await readPage('robotics/activity/index.html');
@@ -698,6 +709,57 @@ describe('vertical slice build', () => {
     expect(files.some((file) => file.includes('example-activity'))).toBe(false);
   });
 
+  it('preloads rendered font subsets instead of fontsource chunks', async () => {
+    const distRoot = join(tempRoot, 'dist');
+    const generatedFonts = (await allFiles(join(distRoot, 'generated/fonts')))
+      .map((file) => basename(file))
+      .sort();
+    expect(generatedFonts.length).toBeGreaterThan(0);
+    expect(generatedFonts.every((file) => file.endsWith('.woff2'))).toBe(true);
+
+    let fontPages = 0;
+    for (const file of (await allFiles(distRoot)).filter((item) => item.endsWith('.html'))) {
+      const html = await readFile(file, 'utf8');
+      // `debug-content.astro` is a bare test probe without BaseLayout/head.
+      if (!html.includes('</head>')) continue;
+      const preloads = [
+        ...html.matchAll(
+          /<link rel="preload" href="\/generated\/fonts\/([^"]+)" as="font" type="font\/woff2" crossorigin>/g,
+        ),
+      ]
+        .map((match) => match[1])
+        .sort();
+      expect(preloads, file).toEqual(generatedFonts);
+      expect(html).not.toContain('<!--club-site-fonts-->');
+      expect(html).not.toContain('chinese-simplified-');
+      fontPages += 1;
+    }
+    expect(fontPages).toBeGreaterThan(0);
+
+    const home = await readFile(join(distRoot, 'index.html'), 'utf8');
+    const inlineCss = [...home.matchAll(/<style>([\s\S]*?)<\/style>/g)]
+      .map((match) => match[1])
+      .join('\n');
+    expect(inlineCss).toContain("font-family: 'ZCOOL QingKe HuangYou'");
+    expect(inlineCss).toContain("font-family: 'Noto Sans SC'");
+    expect(inlineCss).toContain('font-display: swap');
+    expect(inlineCss).toContain('unicode-range:');
+    expect(inlineCss).not.toContain('chinese-simplified-');
+
+    const referenced = new Set(
+      [...inlineCss.matchAll(/url\('\/generated\/fonts\/([^']+)'\)/g)].map((match) => match[1]),
+    );
+    expect([...referenced].sort()).toEqual(generatedFonts);
+
+    const emittedFonts = (await allFiles(distRoot)).filter((file) => file.endsWith('.woff2'));
+    expect(
+      emittedFonts.every((file) =>
+        file.startsWith(`${join(distRoot, 'generated', 'fonts')}${sep}`),
+      ),
+    ).toBe(true);
+    expect(emittedFonts.some((file) => file.includes('chinese-simplified'))).toBe(false);
+  });
+
   it('references every emitted _astro asset from at least one HTML page or stylesheet', async () => {
     const distRoot = join(tempRoot, 'dist');
     const files = await allFiles(distRoot);
@@ -713,8 +775,7 @@ describe('vertical slice build', () => {
         referenced.add(match[1]);
       }
     }
-    // Font subsets are referenced from the emitted stylesheet rather than
-    // from an HTML page, so stylesheets count as valid references too.
+    // Stylesheets can reference shared assets too (for example images).
     for (const file of files.filter((item) => item.endsWith('.css'))) {
       const css = await readFile(file, 'utf8');
       for (const match of css.matchAll(/\/_astro\/([A-Za-z0-9_.-]+)/g)) {
